@@ -1,0 +1,82 @@
+import { z } from "zod";
+
+/**
+ * Server environment. Every integration is optional at boot so the app can run
+ * locally without credentials; each integration reports itself as
+ * "not configured" instead of pretending to work.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  APP_ENV: z.enum(["development", "staging", "production"]).default("development"),
+
+  DATABASE_URL: z.string().optional(),
+  PGLITE_DIR: z.string().default(".data/pglite"),
+
+  AUTH_PROVIDER: z.enum(["supabase", "dev"]).default("supabase"),
+  SESSION_SECRET: z.string().min(32).optional(),
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().default("media"),
+
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+
+  ANTHROPIC_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().default("claude-opus-5-5"),
+
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default("Ananta Vihara <bookings@anantavihara.com>"),
+
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_TEMPLATE_BOOKING_CONFIRMED: z.string().default("booking_confirmed"),
+
+  MAPS_PROVIDER: z.enum(["none", "google", "mapbox"]).default("none"),
+  GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
+  MAPBOX_ACCESS_TOKEN: z.string().optional(),
+
+  CRON_SECRET: z.string().optional(),
+  SENTRY_DSN: z.string().optional(),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | undefined;
+
+export function env(): Env {
+  if (cached) return cached;
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`);
+  }
+  const e = parsed.data;
+  if (e.NODE_ENV === "production" && e.APP_ENV !== "development") {
+    if (e.AUTH_PROVIDER === "dev") throw new Error("AUTH_PROVIDER=dev is not allowed outside development.");
+    if (!e.DATABASE_URL) throw new Error("DATABASE_URL is required in staging/production.");
+  }
+  cached = e;
+  return e;
+}
+
+export const integrations = {
+  razorpay: () => Boolean(env().RAZORPAY_KEY_ID && env().RAZORPAY_KEY_SECRET),
+  razorpayWebhook: () => Boolean(env().RAZORPAY_WEBHOOK_SECRET),
+  ai: () => Boolean(env().ANTHROPIC_API_KEY),
+  email: () => Boolean(env().RESEND_API_KEY),
+  whatsapp: () => Boolean(env().WHATSAPP_PHONE_NUMBER_ID && env().WHATSAPP_ACCESS_TOKEN),
+  routing: () =>
+    (env().MAPS_PROVIDER === "google" && Boolean(env().GOOGLE_MAPS_SERVER_KEY)) ||
+    (env().MAPS_PROVIDER === "mapbox" && Boolean(env().MAPBOX_ACCESS_TOKEN)),
+  supabaseAuth: () => Boolean(env().NEXT_PUBLIC_SUPABASE_URL && env().NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  storage: () => Boolean(env().NEXT_PUBLIC_SUPABASE_URL && env().SUPABASE_SERVICE_ROLE_KEY),
+};
+
+export function sessionSecret(): string {
+  const s = env().SESSION_SECRET;
+  if (s) return s;
+  if (env().NODE_ENV === "production") throw new Error("SESSION_SECRET is required in production.");
+  return "dev-only-insecure-session-secret-change-me-0000";
+}

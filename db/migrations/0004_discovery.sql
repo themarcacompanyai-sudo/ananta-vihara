@@ -1,0 +1,3 @@
+alter table temples add column architecture_en text not null default '', add column architecture_ta text not null default '', add column pooja_en text not null default '', add column pooja_ta text not null default '';
+alter table analytics_events drop constraint analytics_events_event_type_check;
+alter table analytics_events add constraint analytics_events_event_type_check check(event_type in ('page_view','room_view','availability_search','checkout_started','booking_created','payment_succeeded','payment_failed','article_view','temple_view','festival_view','concierge_message','planner_generated','internal_click','engaged','enquiry','reservation','return_visit'));

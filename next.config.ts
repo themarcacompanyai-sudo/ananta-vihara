@@ -1,0 +1,67 @@
+import type { NextConfig } from "next";
+import { LEGACY_REDIRECTS } from "./src/lib/legacy-redirects";
+
+const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : undefined;
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(self \"https://checkout.razorpay.com\")" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : ""),
+      "font-src 'self' data:",
+      "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""),
+      "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+    ].join("; "),
+  },
+];
+
+const nextConfig: NextConfig = {
+  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  poweredByHeader: false,
+  // Trailing slashes are handled in redirects() so legacy URLs redirect in one hop.
+  skipTrailingSlashRedirect: true,
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [],
+  },
+  experimental: { optimizePackageImports: ["lucide-react"] },
+  // Old WordPress URLs -> new routes (REDIRECT_MAP.md). 301 as search engines expect for a site move.
+  async redirects() {
+    // Old URLs end in "/": match both forms so each is a single hop.
+    const legacy = LEGACY_REDIRECTS.flatMap(({ source, destination }) => [
+      { source, destination, statusCode: 301 as const },
+      { source: `${source}/`, destination, statusCode: 301 as const },
+    ]);
+    // Everything else: one canonical form without the trailing slash (replaces Next's built-in redirect).
+    return [...legacy, { source: "/:path+/", destination: "/:path+", statusCode: 308 as const }];
+  },
+  async rewrites() {
+    const sections = ["accommodation", "account", "book", "booking", "contact", "destinations", "festivals", "journal", "journey-planner", "pilgrimage-guides", "policies", "rooms", "temples", "travel-guides"];
+    return [
+      { source: "/", destination: "/en" },
+      ...sections.map(section => ({ source: `/${section}/:path*`, destination: `/en/${section}/:path*` })),
+    ];
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
+    },
+  },
+};
+
+export default nextConfig;
