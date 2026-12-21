@@ -14,7 +14,7 @@ export interface BundledImage {
 }
 
 export const BUNDLED_IMAGES: readonly BundledImage[] = [
-  { src: "/images/nearby/temple-dawn.png", width: 1942, height: 809, label: "Temple tank at dawn", note: "Generated artwork: keep the “Artist's impression” caption." },
+  { src: "/images/nearby/temple-dawn.png", width: 1942, height: 809, label: "Temple tank at dawn", note: "Generated artwork, not a photograph of the property." },
   { src: "/images/property/courtyard-1.jpeg", width: 1600, height: 1200, label: "Courtyard with palms" },
   { src: "/images/property/courtyard-2.jpeg", width: 1600, height: 1200, label: "Covered courtyard" },
   { src: "/images/property/villa-bedroom-1.jpeg", width: 960, height: 1280, label: "Villa bedroom" },
@@ -31,7 +31,6 @@ export const BUNDLED_IMAGES: readonly BundledImage[] = [
   { src: "/images/nearby/vallanadu.jpg", width: 600, height: 300, label: "Vallanadu", note: "Small file and usage rights not yet confirmed." },
 ];
 
-const ARTWORK = { caption_en: "Artist's impression · Temple tank at dawn", caption_ta: "கற்பனை ஓவியம் · கோயில் குளம்" };
 
 /**
  * The built-in configuration, used until someone publishes from the
@@ -51,21 +50,21 @@ const input: CinematicConfigInput = {
       overlay: 0.56,
       crossfadeMs: 1200,
       slides: [
-        { id: "dawn-gopuram", src: "/images/nearby/temple-dawn.png", focal: { x: 72, y: 42 }, mobileFocal: { x: 76, y: 46 }, zoom: 1.04, ...ARTWORK },
+        { id: "dawn-gopuram", src: "/images/nearby/temple-dawn.png", focal: { x: 72, y: 42 }, mobileFocal: { x: 76, y: 46 }, zoom: 1.04 },
       ],
     },
     story: {
       tone: "forest",
       overlay: 0.64,
       slides: [
-        { id: "dawn-canopy", src: "/images/nearby/temple-dawn.png", focal: { x: 16, y: 52 }, mobileFocal: { x: 20, y: 52 }, zoom: 1.22, ...ARTWORK },
+        { id: "dawn-canopy", src: "/images/nearby/temple-dawn.png", focal: { x: 16, y: 52 }, mobileFocal: { x: 20, y: 52 }, zoom: 1.22 },
       ],
     },
     temples: {
       tone: "stone",
       overlay: 0.62,
       slides: [
-        { id: "dawn-tower", src: "/images/nearby/temple-dawn.png", focal: { x: 80, y: 30 }, mobileFocal: { x: 80, y: 34 }, zoom: 1.32, ...ARTWORK },
+        { id: "dawn-tower", src: "/images/nearby/temple-dawn.png", focal: { x: 80, y: 30 }, mobileFocal: { x: 80, y: 34 }, zoom: 1.32 },
       ],
     },
     festivals: { tone: "lamp", overlay: 0.66, crossfadeMs: 1300, slides: [] },
@@ -90,7 +89,7 @@ const input: CinematicConfigInput = {
       tone: "dawn",
       overlay: 0.64,
       slides: [
-        { id: "dawn-reflection", src: "/images/nearby/temple-dawn.png", focal: { x: 42, y: 78 }, mobileFocal: { x: 58, y: 70 }, zoom: 1.28, ...ARTWORK },
+        { id: "dawn-reflection", src: "/images/nearby/temple-dawn.png", focal: { x: 42, y: 78 }, mobileFocal: { x: 58, y: 70 }, zoom: 1.28 },
       ],
     },
     gallery: {

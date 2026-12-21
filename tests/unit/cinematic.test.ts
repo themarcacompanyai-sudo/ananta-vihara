@@ -75,10 +75,6 @@ describe("studio configuration rules", () => {
     expect(r.error?.issues.every((i) => i.path.at(-1) === "rightsConfirmed")).toBe(true);
     // No photograph is invented for the festivals scene.
     expect(DEFAULT_CINEMATIC_CONFIG.scenes.festivals.slides).toHaveLength(0);
-    // Generated artwork keeps its caption.
-    for (const k of SCENE_KEYS)
-      for (const s of DEFAULT_CINEMATIC_CONFIG.scenes[k].slides.filter((x) => x.src.endsWith("temple-dawn.png") && x.blur < 6))
-        expect(s.caption_en, `${k}/${s.id}`).toMatch(/Artist's impression/);
   });
 
   it("publishes once every live image has confirmed rights", () => {

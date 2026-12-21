@@ -52,7 +52,7 @@ export default async function CinematicStudioPage() {
             <li>JPEG, PNG or WebP up to 8 MB. The site serves AVIF or WebP at the right size for each screen automatically.</li>
             <li>Headlines sit lower left. Set the focal point on what must stay in view, and keep busy detail away from the text.</li>
             <li>Small or soft files: add 6 px of blur or more. It hides the softness and also loads a lighter file.</li>
-            <li>Credit the photographer. Generated artwork must keep an “Artist’s impression” caption.</li>
+            <li>Credit the photographer. Replace generated artwork with real photographs of the property when you have them.</li>
             <li>Festivals: only real photographs of these festivals. Until there are some, the scene shows its lamplight atmosphere.</li>
             <li>Campaigns: dated photographs replace a scene’s regular photographs between their dates (India time), then the regular ones return.</li>
           </ul>

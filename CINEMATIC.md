@@ -29,7 +29,7 @@ Every scene has a painted **atmosphere** (forest, dawn, stone, lamplight, river,
 - Set the focal point on what must stay in view. Headlines sit lower left.
 - Files smaller than a laptop screen look soft: give them 6 px of blur or more (this also loads a smaller file).
 - **Rights:** a photograph cannot go live until an editor confirms the property owns it or is licensed to use it. Replacing an image clears the confirmation. Credit the photographer.
-- Generated artwork must keep an "Artist's impression" caption.
+- The built-in hero image is generated artwork; replace it with real photographs of the property when available.
 - Festivals: use only real photographs of these festivals. Until there are some, the scene shows its lamplight atmosphere.
 
 ## Campaigns, publishing and history
