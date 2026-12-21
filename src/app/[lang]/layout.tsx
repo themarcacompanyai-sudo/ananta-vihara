@@ -14,6 +14,12 @@ import { ConciergeLauncher } from "@/components/concierge/ConciergeLauncher";
 import { BrandIntro } from "@/components/site/BrandIntro";
 import { RouteLoader } from "@/components/site/RouteLoader";
 import { Suspense } from "react";
+import { getCinematicPlan } from "@/server/services/cinematic";
+import { BackgroundTransitionProvider } from "@/components/cinematic/BackgroundTransitionProvider";
+import { CinematicBackground } from "@/components/cinematic/CinematicBackground";
+import { MotionTierScript } from "@/components/cinematic/MotionTierScript";
+import { MotionToggle } from "@/components/cinematic/MotionToggle";
+import { ScrollProgressIndicator } from "@/components/cinematic/ScrollProgressIndicator";
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -40,12 +46,17 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 export default async function SiteLayout({ children, params }: LayoutProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const { settings, dict } = await siteContext(lang);
+  const [{ settings, dict }, plan] = await Promise.all([siteContext(lang), getCinematicPlan()]);
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
   return (
-    <html lang={lang} className={`${fontVariables} antialiased`}>
-      <body className="min-h-screen">
+    // suppressHydrationWarning: MotionTierScript sets data-motion on <html> before React hydrates.
+    <html lang={lang} className={`${fontVariables} antialiased`} suppressHydrationWarning>
+      <body className="av-site min-h-screen">
+        <MotionTierScript />
+        <BackgroundTransitionProvider plan={plan} locale={lang}>
+        <CinematicBackground />
+        <ScrollProgressIndicator />
         <BrandIntro />
         <Suspense fallback={null}>
           <RouteLoader />
@@ -57,6 +68,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
         <main id="main">{children}</main>
         <Footer locale={lang} dict={dict} settings={settings} />
         {settings.features.ai_concierge && integrations.ai() && <ConciergeLauncher locale={lang} dict={dict.concierge} />}
+        <MotionToggle pauseLabel={dict.cinematic.pauseMotion} playLabel={dict.cinematic.playMotion} />
         <SmoothScroll />
         <PageViewTracker locale={lang} />
         {gaId && (
@@ -65,6 +77,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
             <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${gaId}',{anonymize_ip:true});`}</Script>
           </>
         )}
+        </BackgroundTransitionProvider>
       </body>
     </html>
   );

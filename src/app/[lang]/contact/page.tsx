@@ -4,7 +4,7 @@ import { Mail, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
 import { isLocale } from "@/lib/i18n";
 import { siteContext } from "@/server/site";
 import { alternates } from "@/server/seo";
-import { Container, PageHero } from "@/components/site/Section";
+import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { ContactForm } from "@/components/site/ContactForm";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,8 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
   const c = settings.contact;
   return (
     <>
-      <PageHero eyebrow={dict.nav.contact} title={dict.contact.title} intro={dict.contact.intro} image="/images/property/courtyard-2.jpeg" />
+      <PageHero eyebrow={dict.nav.contact} title={dict.contact.title} intro={dict.contact.intro} />
+      <PageSheet>
       <Container className="grid gap-16 py-20 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <ContactForm dict={dict.contact} booking={dict.booking} search={dict.search} />
@@ -64,7 +65,7 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
               <Navigation size={14} /> {dict.location.directions}
             </a>
           )}
-          <div className="relative h-80 overflow-hidden bg-cream">
+          <div className="relative h-80 overflow-hidden rounded-lg bg-cream shadow-soft">
             <iframe
               title="Map showing Ananta Vihara"
               src={`https://www.google.com/maps?q=${encodeURIComponent(`${p.name}, ${p.locality}, ${p.region} ${p.postal_code}`)}&output=embed`}
@@ -75,6 +76,7 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
           </div>
         </aside>
       </Container>
+      </PageSheet>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { listPublishedRooms } from "@/server/services/rooms";
 import { roomCard } from "@/server/view-models";
 import { alternates } from "@/server/seo";
 import { RoomCard } from "@/components/site/RoomCard";
-import { Container, PageHero } from "@/components/site/Section";
+import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { Reveal } from "@/components/site/Reveal";
 import { SearchWidget } from "@/components/booking/SearchWidget";
 
@@ -26,8 +26,9 @@ export default async function AccommodationPage({ params }: PageProps<"/[lang]/a
   const rooms = await listPublishedRooms();
   return (
     <>
-      <PageHero eyebrow={dict.rooms.eyebrow} title={dict.rooms.title} intro={dict.rooms.pricesFromDb} image="/images/property/villa-bedroom-1.jpeg" />
-      <Container className="-mt-10 relative z-10">
+      <PageHero eyebrow={dict.rooms.eyebrow} title={dict.rooms.title} intro={dict.rooms.pricesFromDb} />
+      <PageSheet>
+      <Container className="relative pt-10 md:pt-14">
         <SearchWidget locale={lang} dict={dict.search} variant="solid" rooms={rooms.map((r) => ({ slug: r.slug, name: pick(r, "name", lang) }))} />
       </Container>
       <Container className="grid gap-10 py-24 md:grid-cols-2">
@@ -43,6 +44,7 @@ export default async function AccommodationPage({ params }: PageProps<"/[lang]/a
           </Reveal>
         ))}
       </Container>
+      </PageSheet>
     </>
   );
 }

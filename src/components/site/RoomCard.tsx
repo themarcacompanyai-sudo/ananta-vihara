@@ -45,7 +45,7 @@ export function RoomCard({ room, href, bookHref, labels }: { room: RoomCardData;
       onPointerMove={move}
       onPointerLeave={leave}
       style={{ rotateX: rx, rotateY: ry, transformPerspective: 1200 }}
-      className="group relative flex h-full flex-col bg-white shadow-soft transition-shadow duration-700 hover:shadow-lift"
+      className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-white shadow-[var(--shadow-cinema)] transition-shadow duration-700 hover:shadow-lift"
     >
       <Link href={href} className="relative block aspect-[4/5] overflow-hidden" aria-label={room.name}>
         {room.image && (
@@ -53,13 +53,13 @@ export function RoomCard({ room, href, bookHref, labels }: { room: RoomCardData;
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/70 via-transparent to-transparent" />
         <div className="absolute bottom-0 left-0 p-6 text-ivory">
-          <p className="text-[0.7rem] tracking-[0.25em] text-gold uppercase">{labels.from}</p>
+          <p className="text-[0.7rem] font-bold tracking-[0.25em] text-gold-bright uppercase">{labels.from}</p>
           <p className="font-display text-3xl">{room.priceLabel} <span className="text-sm font-sans text-ivory/70">/ {labels.perNight}</span></p>
         </div>
         {room.isDemo && <span className="absolute top-4 left-4 bg-gold px-2 py-1 text-[0.65rem] font-semibold text-forest-deep">DEMO</span>}
       </Link>
       <div className="flex flex-1 flex-col p-7">
-        <h3 className="font-display text-[2rem] leading-tight">{room.name}</h3>
+        <h3 className="type-card">{room.name}</h3>
         <p className="mt-3 text-[0.95rem] leading-relaxed text-stone">{room.summary}</p>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-charcoal/80">
           <span className="inline-flex items-center gap-2"><Users size={15} className="text-gold" />{labels.guests}</span>
@@ -67,7 +67,7 @@ export function RoomCard({ room, href, bookHref, labels }: { room: RoomCardData;
         </div>
         <ul className="mt-5 flex flex-wrap gap-2">
           {room.amenities.slice(0, 5).map((a) => (
-            <li key={a} className="border border-mist px-2.5 py-1 text-[0.72rem] text-stone">{a}</li>
+            <li key={a} className="rounded-[3px] border border-mist px-2.5 py-1 text-[0.72rem] text-stone">{a}</li>
           ))}
         </ul>
         <div className="mt-auto flex flex-wrap gap-3 pt-7">

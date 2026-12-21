@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "articles.publish",
   "ai.generate",
   "media.manage",
+  "cinematic.manage",
   "reviews.manage",
   "planner.manage",
   "analytics.view",
@@ -44,6 +45,7 @@ const CONTENT: Permission[] = [
   "articles.manage",
   "ai.generate",
   "media.manage",
+  "cinematic.manage",
   "reviews.manage",
   "planner.manage",
 ];

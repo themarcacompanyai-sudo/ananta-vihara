@@ -4,7 +4,7 @@ import { alternates, breadcrumbJsonLd, JsonLd } from "@/server/seo";
 import { listPublishedArticles } from "@/server/services/content";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { PageHero, Container } from "./Section";
+import { PageHero, PageSheet, Container } from "./Section";
 import { ArticleCard } from "./ArticleCard";
 type Props = { params: Promise<{ lang: string }> };
 type Key = keyof typeof collections;
@@ -35,18 +35,8 @@ export async function collectionPage({ params }: Props, key: Key) {
           { name: c[lang], path: "/" + key },
         ])}
       />
-      <PageHero
-        eyebrow={d.meta.siteName}
-        title={c[lang]}
-        intro={c.description[lang]}
-        image={
-          {
-            "pilgrimage-guides": "/images/nearby/temple-dawn.png",
-            "travel-guides": "/images/nearby/papanasam.jpg",
-            destinations: "/images/nearby/kazhugumalai.jpg",
-          }[key]
-        }
-      />
+      <PageHero eyebrow={d.meta.siteName} title={c[lang]} intro={c.description[lang]} />
+      <PageSheet>
       <Container className="py-16">
         <nav className="mb-12 flex flex-wrap gap-x-8 gap-y-4 border-b border-mist pb-6 text-sm font-semibold text-forest">
           {[
@@ -66,10 +56,10 @@ export async function collectionPage({ params }: Props, key: Key) {
           ))}
         </nav>
         <h2 className="sr-only">{lang === "ta" ? "கட்டுரைகள்" : "Articles"}</h2>
-        <div className="grid gap-10 md:grid-cols-3">
+        <div className="grid gap-8 md:grid-cols-3">
           {items.length ? (
             items.map((a) => (
-              <ArticleCard key={a.id} a={a} locale={lang} dict={d} />
+              <ArticleCard key={a.id} a={a} locale={lang} dict={d} surface="paper" />
             ))
           ) : (
             <section className="max-w-2xl border-l-2 border-gold pl-6 md:col-span-3">
@@ -93,6 +83,7 @@ export async function collectionPage({ params }: Props, key: Key) {
           )}
         </div>
       </Container>
+      </PageSheet>
     </>
   );
 }

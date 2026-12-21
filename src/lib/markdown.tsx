@@ -26,9 +26,55 @@ function inline(text: string, key: string): ReactNode[] {
   return out;
 }
 
+/** Heading text without Markdown emphasis or link syntax. */
+function plain(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim();
+}
+
+/** URL-safe id for a heading; keeps Tamil letters and their vowel signs. */
+function slugify(text: string): string {
+  return (
+    plain(text)
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "section"
+  );
+}
+
+export interface MarkdownHeading {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+/** The h2/h3 headings of a document, with the ids the renderer gives them (for a table of contents). */
+export function markdownHeadings(source: string): MarkdownHeading[] {
+  const seen = new Map<string, number>();
+  const out: MarkdownHeading[] = [];
+  for (const raw of source.replace(/\r\n/g, "\n").split("\n")) {
+    const h = raw.trimEnd().match(/^(#{2,4})\s+(.*)$/);
+    if (!h) continue;
+    out.push({ id: uniqueId(slugify(h[2]), seen), text: plain(h[2]), level: h[1].length === 2 ? 2 : 3 });
+  }
+  return out;
+}
+
+function uniqueId(base: string, seen: Map<string, number>): string {
+  const n = seen.get(base) ?? 0;
+  seen.set(base, n + 1);
+  return n === 0 ? base : `${base}-${n + 1}`;
+}
+
 export function Markdown({ source }: { source: string }) {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
+  const ids = new Map<string, number>();
   let para: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const flushPara = () => {
@@ -55,7 +101,8 @@ export function Markdown({ source }: { source: string }) {
       flushList();
       const level = h[1].length;
       const content = inline(h[2], `h${blocks.length}`);
-      blocks.push(level === 2 ? <h2 key={`h${blocks.length}`}>{content}</h2> : <h3 key={`h${blocks.length}`}>{content}</h3>);
+      const id = uniqueId(slugify(h[2]), ids);
+      blocks.push(level === 2 ? <h2 key={`h${blocks.length}`} id={id}>{content}</h2> : <h3 key={`h${blocks.length}`} id={id}>{content}</h3>);
     } else if (ul || ol) {
       flushPara();
       const ordered = Boolean(ol);

@@ -1,6 +1,6 @@
 import {collections} from "@/lib/collections";
 import type { Metadata } from "next";
-import Image from "next/image";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowUpRight, Clock, ExternalLink, MapPin, Navigation, Route } from "lucide-react";
@@ -10,7 +10,10 @@ import { siteContext } from "@/server/site";
 import { festivalsForTemple, getPublicTemple, listPublicTemples, listPublishedArticles } from "@/server/services/content";
 import { destinationItem, distanceLabel, festivalSlide, propertyPoint } from "@/server/view-models";
 import { absoluteUrl, alternates, breadcrumbJsonLd, JsonLd } from "@/server/seo";
-import { Container, DemoBadge } from "@/components/site/Section";
+import { Container, DemoBadge, PageSheet } from "@/components/site/Section";
+import { Gallery } from "@/components/site/Gallery";
+import { PageBackdrop } from "@/components/cinematic/PageBackdrop";
+import { isAllowedImageSrc } from "@/lib/cinematic/schema";
 import { Reveal } from "@/components/site/Reveal";
 import { TempleMap } from "@/components/site/TempleMap";
 import { ArticleCard } from "@/components/site/ArticleCard";
@@ -54,6 +57,8 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
   const cats = T.categories as Record<string, string>;
   const circuit = temple.circuits[0] ?? temple.category;
   const timings = temple.timings_verified ? (temple.timings ?? []) : [];
+  // Only the site's own images (bundled or uploaded to its storage): never hotlinked.
+  const photos = (temple.images ?? []).filter((im) => im?.url && isAllowedImageSrc(im.url)).map((im) => ({ url: im.url, alt: im.alt || name }));
   const sections = [
     [lang==="ta"?"கட்டிடக்கலை":"Architecture",pick(temple,"architecture",lang)],
     [lang==="ta"?"பூஜை":"Pooja", temple.timings_verified && temple.sources.some(s=>s.is_official&&s.verified_on)?pick(temple,"pooja",lang):""],
@@ -80,38 +85,44 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
       {!temple.is_demo && <JsonLd data={ld} />}
       <JsonLd data={breadcrumbJsonLd(lang, [{ name: dict.common.home, path: "/" }, { name: dict.nav.temples, path: "/temples" }, { name, path: `/temples/${slug}` }])} />
 
-      <section className="relative overflow-hidden bg-forest-deep pt-40 pb-20 text-ivory md:pt-48">
-        {temple.cover_image_url && <Image src={temple.cover_image_url} alt={temple.cover_image_alt || ""} fill priority sizes="100vw" className="object-cover opacity-35" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/70 to-transparent" />
-        <Container className="relative">
-          <nav aria-label="Breadcrumb" className="text-xs text-ivory/50">
-            <Link href={localePath(lang, "/")} className="hover:text-ivory">{dict.common.home}</Link> / <Link href={localePath(lang, "/temples")} className="hover:text-ivory">{dict.nav.temples}</Link>
+      <PageBackdrop src={temple.cover_image_url} id={`temple-${temple.slug}`} tone="stone" />
+      <section className="cine-mast">
+        <Container className="relative w-full">
+          <nav aria-label="Breadcrumb" className="cine-in text-xs font-semibold tracking-wide text-ivory/75" style={{ "--d": "0s" } as CSSProperties}>
+            <Link href={localePath(lang, "/")} className="hover:text-ivory">{dict.common.home}</Link>
+            <span aria-hidden="true"> / </span>
+            <Link href={localePath(lang, "/temples")} className="hover:text-ivory">{dict.nav.temples}</Link>
           </nav>
-          <p className="eyebrow mt-8 !text-gold">{cats[temple.category] ?? temple.category}</p>
+          <p className="eyebrow cine-in mt-8" style={{ "--d": ".05s" } as CSSProperties}>{cats[temple.category] ?? temple.category}</p>
           {temple.is_demo && <div className="mt-3"><DemoBadge label={dict.common.demo} /></div>}
-          <h1 className="display-xl mt-4 max-w-4xl !text-ivory">{name}</h1>
-          {otherName && <p lang={lang === "ta" ? "en" : "ta"} className="mt-3 font-display text-2xl text-ivory/70">{otherName}</p>}
-          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm text-ivory/75">
+          <h1 className="type-page cine-mast-title cine-in mt-4 max-w-5xl" style={{ "--d": ".1s" } as CSSProperties}>{name}</h1>
+          {otherName && (
+            <p lang={lang === "ta" ? "en" : "ta"} className="cine-in mt-3 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2.4rem)] leading-snug text-ivory/85" style={{ "--d": ".16s" } as CSSProperties}>
+              {otherName}
+            </p>
+          )}
+          <div className="cine-in mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm font-semibold text-ivory/85" style={{ "--d": ".22s" } as CSSProperties}>
             {temple.deity_en && <span>{T.deity}: {pick(temple, "deity", lang)}</span>}
-            <span className="flex items-center gap-2"><MapPin size={14} className="text-gold" />{temple.town}{temple.district ? `, ${temple.district}` : ""}</span>
+            <span className="flex items-center gap-2"><MapPin size={14} className="text-gold-bright" aria-hidden />{temple.town}{temple.district ? `, ${temple.district}` : ""}</span>
             <span>{T.distance}: {dest.distanceLabel}</span>
           </div>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <a href={dest.directionsHref} target="_blank" rel="noopener noreferrer" className="btn btn-gold"><Navigation size={14} /> {T.directions}</a>
-            <Link href={`${localePath(lang, "/journey-planner")}?temples=${temple.slug}`} className="btn btn-ghost-light"><Route size={14} /> {T.planRoute}</Link>
+          <div className="cine-in mt-10 flex flex-wrap gap-3" style={{ "--d": ".3s" } as CSSProperties}>
+            <a href={dest.directionsHref} target="_blank" rel="noopener noreferrer" className="btn btn-gold"><Navigation size={14} aria-hidden /> {T.directions}</a>
+            <Link href={`${localePath(lang, "/journey-planner")}?temples=${temple.slug}`} className="btn btn-glass"><Route size={14} aria-hidden /> {T.planRoute}</Link>
             <SaveTempleButton slug={temple.slug} initial={saved} signedIn={Boolean(user)} locale={lang} labels={{ save: T.save, saved: T.saved, signIn: dict.account.saveSignIn }} />
           </div>
         </Container>
       </section>
 
+      <PageSheet>
       <Container className="grid gap-14 py-20 lg:grid-cols-12">
         <article className="lg:col-span-7">
           <Reveal>
-            <p className="font-display text-2xl leading-relaxed text-forest md:text-[1.7rem]">{pick(temple, "intro", lang)}</p>
+            <p className="font-display text-2xl leading-relaxed font-semibold text-forest md:text-[1.75rem]">{pick(temple, "intro", lang)}</p>
           </Reveal>
           {sections.map(([h, body]) => (
             <Reveal key={h} className="mt-14">
-              <h2 className="display-md">{h}</h2>
+              <h2 className="type-card">{h}</h2>
               <div className="mt-5 space-y-4 text-[1.05rem] leading-[1.9] text-charcoal/85">
                 {body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
               </div>
@@ -119,23 +130,23 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
           ))}
 
           <section className="mt-14">
-            <h2 className="display-md">{T.timings}</h2>
+            <h2 className="type-card">{T.timings}</h2>
             {timings.length ? (
               <ul className="mt-5 divide-y divide-mist border-y border-mist">
                 {timings.map((s) => (
                   <li key={s.label_en + s.opens} className="flex justify-between py-3">
                     <span>{lang === "ta" && s.label_ta ? s.label_ta : s.label_en}</span>
-                    <span className="flex items-center gap-2"><Clock size={14} className="text-gold" />{s.opens} – {s.closes}</span>
+                    <span className="flex items-center gap-2 font-semibold"><Clock size={14} className="text-gold-deep" aria-hidden />{s.opens} – {s.closes}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-5 flex gap-3 border-l-2 border-gold bg-cream px-4 py-3 text-sm"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-gold" />{T.timingsUnverified}</p>
+              <p className="mt-5 flex gap-3 rounded-md border-l-2 border-gold bg-cream px-4 py-3 text-sm"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-gold-deep" aria-hidden />{T.timingsUnverified}</p>
             )}
           </section>
 
-          <nav className="my-8 flex flex-wrap gap-5 text-forest underline">{Object.entries(collections).map(([key,c])=><Link key={key} href={localePath(lang,"/"+key)}>{c[lang]}</Link>)}</nav>
-          {temple.verified_at && <p>{lang==="ta"?"சரிபார்த்த நாள்":"Last verified"} · {new Date(temple.verified_at).toISOString().slice(0,10)}</p>}
+          <nav className="my-10 flex flex-wrap gap-5 text-sm font-semibold text-forest underline decoration-gold/60 underline-offset-4">{Object.entries(collections).map(([key,c])=><Link key={key} href={localePath(lang,"/"+key)}>{c[lang]}</Link>)}</nav>
+          {temple.verified_at && <p className="text-sm text-stone">{lang==="ta"?"சரிபார்த்த நாள்":"Last verified"} · {new Date(temple.verified_at).toISOString().slice(0,10)}</p>}
           {temple.sources.length > 0 && (
             <section className="mt-14">
               <h2 className="eyebrow">{T.sources}</h2>
@@ -161,7 +172,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
         </article>
 
         <aside className="space-y-8 lg:col-span-5">
-          <div className="h-[380px] overflow-hidden bg-cream">
+          <div className="h-[380px] overflow-hidden rounded-lg bg-cream shadow-soft">
             {hasCoords ? (
               <TempleMap
                 className="h-full w-full"
@@ -176,7 +187,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
           </div>
 
           {festivals.length > 0 && (
-            <div className="bg-white p-7 shadow-soft">
+            <div className="rounded-lg bg-white p-7 shadow-soft">
               <p className="eyebrow">{T.upcoming}</p>
               <ul className="mt-4 divide-y divide-mist">
                 {festivals.map((f) => {
@@ -184,7 +195,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
                   return (
                     <li key={f.id} className="py-4">
                       <Link href={s.href} className="group block">
-                        <p className="font-display text-xl group-hover:text-forest">{s.name} {s.isDemo && <DemoBadge label={dict.common.demo} />}</p>
+                        <p className="font-display text-xl group-hover:text-emerald">{s.name} {s.isDemo && <DemoBadge label={dict.common.demo} />}</p>
                         <p className="text-sm text-stone">{s.dateLabel} · {s.durationLabel}</p>
                       </Link>
                     </li>
@@ -194,23 +205,34 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
             </div>
           )}
 
-          <div className="bg-forest p-7 text-ivory">
-            <p className="eyebrow !text-gold">{T.routeSuggestion}</p>
-            <p className="mt-3 text-sm text-ivory/75">{t(T.routeBody, { circuit: cats[circuit] ?? circuit })}</p>
+          <div className="scene rounded-lg bg-forest p-7 text-ivory">
+            <p className="eyebrow">{T.routeSuggestion}</p>
+            <p className="mt-3 text-sm text-ivory/85">{t(T.routeBody, { circuit: cats[circuit] ?? circuit })}</p>
             <Link href={`${localePath(lang, "/journey-planner")}?temples=${temple.slug}`} className="btn btn-gold mt-5">{T.planRoute}</Link>
             <hr className="my-6 border-ivory/15" />
             <p className="font-display text-2xl">{T.stayNearby}</p>
-            <Link href={localePath(lang, "/accommodation")} className="mt-3 inline-flex items-center gap-2 text-sm text-gold hover:text-ivory">{dict.rooms.view} <ArrowUpRight size={14} /></Link>
+            <Link href={localePath(lang, "/accommodation")} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-gold-bright hover:text-ivory">{dict.rooms.view} <ArrowUpRight size={14} /></Link>
           </div>
         </aside>
       </Container>
 
+      {photos.length > 0 && (
+        <section className="pb-20">
+          <Container>
+            <h2 className="type-section">{dict.cinematic.templeGallery}</h2>
+            <div className="mt-10">
+              <Gallery items={photos} labels={dict.gallery} />
+            </div>
+          </Container>
+        </section>
+      )}
+
       {articles.length > 0 && (
         <section className="bg-cream/60 py-20">
           <Container>
-            <h2 className="display-md">{dict.journal.title}</h2>
+            <h2 className="type-section">{dict.journal.title}</h2>
             <div className="mt-10 grid gap-8 md:grid-cols-3">
-              {articles.map((a) => <ArticleCard key={a.id} a={a} locale={lang} dict={dict} />)}
+              {articles.map((a) => <ArticleCard key={a.id} a={a} locale={lang} dict={dict} surface="paper" />)}
             </div>
           </Container>
         </section>
@@ -219,12 +241,12 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
       {related.length > 0 && (
         <section className="py-20">
           <Container>
-            <h2 className="display-md">{T.related}</h2>
+            <h2 className="type-section">{T.related}</h2>
             <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((r) => (
                 <li key={r.id}>
-                  <Link href={localePath(lang, `/temples/${r.slug}`)} className="group block border-t border-gold pt-5">
-                    <p className="font-display text-xl group-hover:text-forest">{pick(r, "name", lang)}</p>
+                  <Link href={localePath(lang, `/temples/${r.slug}`)} className="group block h-full rounded-lg border-t-2 border-gold bg-white p-6 shadow-soft transition-shadow duration-700 hover:shadow-lift">
+                    <p className="type-card group-hover:text-emerald">{pick(r, "name", lang)}</p>
                     <p className="mt-1 text-sm text-stone">{r.town} · {distanceLabel(r, settings, dict)}</p>
                   </Link>
                 </li>
@@ -233,6 +255,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
           </Container>
         </section>
       )}
+      </PageSheet>
     </>
   );
 }

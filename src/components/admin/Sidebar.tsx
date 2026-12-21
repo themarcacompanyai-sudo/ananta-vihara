@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, Menu, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, Menu, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2, X, type LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, LucideIcon> = { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2 };
+const ICONS: Record<string, LucideIcon> = { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2 };
 import { cn } from "@/lib/cn";
 import type { NavItem } from "./nav";
 

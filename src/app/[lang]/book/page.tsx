@@ -5,7 +5,7 @@ import { isIsoDate } from "@/lib/dates";
 import { siteContext } from "@/server/site";
 import { integrations } from "@/server/env";
 import { listPublishedRooms } from "@/server/services/rooms";
-import { Container } from "@/components/site/Section";
+import { Container, PageSheet } from "@/components/site/Section";
 import { BookingFlow } from "@/components/booking/BookingFlow";
 
 export const dynamic = "force-dynamic";
@@ -41,12 +41,13 @@ export default async function BookPage({ params, searchParams }: PageProps<"/[la
 
   return (
     <>
-      <section className="bg-forest-deep pt-32 pb-14 text-ivory md:pt-40">
-        <Container>
-          <p className="eyebrow !text-gold">{dict.nav.book}</p>
-          <h1 className="display-lg mt-3 !text-ivory">{dict.booking.title}</h1>
+      <section className="cine-mast is-compact">
+        <Container className="w-full">
+          <p className="eyebrow">{dict.nav.book}</p>
+          <h1 className="type-page cine-mast-title mt-4">{dict.booking.title}</h1>
         </Container>
       </section>
+      <PageSheet>
       <Container className="py-14">
         <BookingFlow
           locale={lang}
@@ -58,6 +59,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/[la
           paymentsReady={integrations.razorpay()}
         />
       </Container>
+      </PageSheet>
     </>
   );
 }

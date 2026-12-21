@@ -282,3 +282,23 @@ export async function galleryItems(): Promise<GalleryItem[]> {
     ...fixed,
   ].filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true)));
 }
+
+// ---- Related records for editorial pages ----------------------------------------
+
+export type TempleSummary = Pick<Temple, "id" | "slug" | "name_en" | "name_ta" | "town" | "deity_en" | "deity_ta" | "intro_en" | "intro_ta" | "cover_image_url" | "cover_image_alt" | "is_demo">;
+
+/** A temple an article is about, under the same visibility rules as the public directory. */
+export async function getPublicTempleSummary(id: string): Promise<TempleSummary | null> {
+  const demo = await demoAllowed();
+  return q1<TempleSummary>(
+    `select id, slug, name_en, name_ta, town, deity_en, deity_ta, intro_en, intro_ta, cover_image_url, cover_image_alt, is_demo
+       from temples where id = $1 and status = 'published' and verification_status = 'verified' and (not is_demo or $2)`,
+    [id, demo],
+  );
+}
+
+/** A festival an article is about, only if it is published and verified. */
+export async function getPublicFestivalById(id: string): Promise<Festival | null> {
+  const demo = await demoAllowed();
+  return q1<Festival>(`${FESTIVAL_SELECT} where f.id = $1 and f.status = 'published' and ${FESTIVAL_VERIFIED} and (not f.is_demo or $2)`, [id, demo]);
+}

@@ -8,7 +8,7 @@ import { formatINR } from "@/lib/money";
 import { siteContext } from "@/server/site";
 import { authMode, ensureProfile, getSessionUser } from "@/server/auth/session";
 import { accountBookings, accountProfile, savedItineraries, savedTemples, supportRequests, type AccountBooking } from "@/server/services/account";
-import { Container } from "@/components/site/Section";
+import { Container, PageSheet } from "@/components/site/Section";
 import { BookingLookup, ProfileForm, SignInForm, SignOutButton, SupportForm } from "@/components/account/forms";
 
 export const dynamic = "force-dynamic";
@@ -27,19 +27,20 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   if (!user) {
     return (
       <>
-        <section className="bg-forest-deep pt-32 pb-14 text-ivory md:pt-40">
-          <Container>
-            <h1 className="display-lg !text-ivory">{A.title}</h1>
+        <section className="cine-mast is-compact">
+          <Container className="w-full">
+            <h1 className="type-page cine-mast-title">{A.title}</h1>
           </Container>
         </section>
+        <PageSheet>
         <Container className="grid gap-12 py-16 lg:grid-cols-2">
-          <section className="bg-white p-8 shadow-soft">
-            <h2 className="font-display text-3xl">{A.lookupTitle}</h2>
+          <section className="rounded-lg bg-white p-8 shadow-soft">
+            <h2 className="type-card">{A.lookupTitle}</h2>
             <p className="mt-2 mb-6 text-sm text-stone">{A.lookupIntro}</p>
             <BookingLookup dict={A} locale={lang} />
           </section>
           <section className="p-8">
-            <h2 className="font-display text-3xl">{A.signIn}</h2>
+            <h2 className="type-card">{A.signIn}</h2>
             {sp.error === "link" && <p className="mt-3 text-sm text-red-800">{A.linkError}</p>}
             {mode === "unconfigured" ? (
               <p className="mt-4 text-sm text-stone">{A.notAvailable}</p>
@@ -51,6 +52,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             )}
           </section>
         </Container>
+        </PageSheet>
       </>
     );
   }
@@ -98,15 +100,16 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <section className="bg-forest-deep pt-32 pb-14 text-ivory md:pt-40">
-        <Container className="flex flex-wrap items-end justify-between gap-6">
+      <section className="cine-mast is-compact">
+        <Container className="flex w-full flex-wrap items-end justify-between gap-6">
           <div>
-            <h1 className="display-lg !text-ivory">{A.title}</h1>
-            <p className="mt-3 text-sm text-ivory/60">{t(A.signedInAs, { email: user.email })}</p>
+            <h1 className="type-page cine-mast-title">{A.title}</h1>
+            <p className="mt-3 text-sm text-ivory/75">{t(A.signedInAs, { email: user.email })}</p>
           </div>
           <SignOutButton label={A.signOut} locale={lang} />
         </Container>
       </section>
+      <PageSheet>
       <Container className="space-y-16 py-16">
         <section>
           <h2 className="display-md mb-6">{A.upcoming}</h2>
@@ -154,7 +157,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             )}
           </section>
         </div>
-        <section className="bg-white p-8 shadow-soft">
+        <section className="rounded-lg bg-white p-8 shadow-soft">
           <h2 className="eyebrow mb-6">{A.profile}</h2>
           <ProfileForm dict={A} initial={{ fullName: profile?.full_name ?? "", phone: profile?.phone ?? "", preferredLanguage: profile?.preferred_language ?? lang }} />
         </section>
@@ -177,6 +180,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           )}
         </section>
       </Container>
+      </PageSheet>
     </>
   );
 }

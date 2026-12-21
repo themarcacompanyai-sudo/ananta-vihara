@@ -5,7 +5,7 @@ import { siteContext } from "@/server/site";
 import { listPublicTemples, listUpcomingFestivals } from "@/server/services/content";
 import { propertyPoint, templeListItem } from "@/server/view-models";
 import { alternates } from "@/server/seo";
-import { Container, PageHero } from "@/components/site/Section";
+import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { TempleDirectory } from "@/components/site/TempleDirectory";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,8 @@ export default async function TemplesPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageHero eyebrow={T.eyebrow} title={T.title} intro={T.intro} image="/images/nearby/temple-dawn.png" />
+      <PageHero eyebrow={T.eyebrow} title={T.title} intro={T.intro} />
+      <PageSheet>
       <Container className="py-16">
         <h2 className="sr-only">{lang === "ta" ? "கோயில் பட்டியல்" : "Temple directory"}</h2>
         {items.length === 0 ? (
@@ -62,6 +63,7 @@ export default async function TemplesPage({ params, searchParams }: PageProps<"/
           />
         )}
       </Container>
+      </PageSheet>
     </>
   );
 }

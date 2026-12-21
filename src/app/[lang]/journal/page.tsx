@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { siteContext } from "@/server/site";
 import { listArticleCategories, listPublishedArticles } from "@/server/services/content";
 import { alternates } from "@/server/seo";
-import { Container, PageHero } from "@/components/site/Section";
+import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { ArticleCard } from "@/components/site/ArticleCard";
 import { Reveal } from "@/components/site/Reveal";
 
@@ -31,7 +31,8 @@ export default async function JournalPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageHero eyebrow={dict.journal.eyebrow} title={dict.journal.title} image="/images/property/courtyard-2.jpeg" />
+      <PageHero eyebrow={dict.journal.eyebrow} title={dict.journal.title} />
+      <PageSheet>
       <Container className="py-16">
         <nav aria-label={dict.journal.all} className="mb-12 flex flex-wrap gap-2">
           {[{ slug: "", name_en: dict.journal.all, name_ta: dict.journal.all }, ...cats].map((c) => (
@@ -39,7 +40,7 @@ export default async function JournalPage({ params, searchParams }: PageProps<"/
               key={c.slug || "all"}
               href={c.slug ? `${localePath(lang, "/journal")}?category=${c.slug}` : localePath(lang, "/journal")}
               aria-current={(c.slug || undefined) === category ? "true" : undefined}
-              className={cn("border px-4 py-2 text-xs tracking-[0.15em] uppercase transition-colors", (c.slug || undefined) === category ? "border-forest bg-forest text-ivory" : "border-mist hover:border-forest")}
+              className={cn("rounded-[4px] border px-4 py-2 text-xs font-bold tracking-[0.15em] uppercase transition-colors", (c.slug || undefined) === category ? "border-forest bg-forest text-ivory" : "border-mist hover:border-forest")}
             >
               {lang === "ta" && c.name_ta ? c.name_ta : c.name_en}
             </Link>
@@ -51,13 +52,13 @@ export default async function JournalPage({ params, searchParams }: PageProps<"/
         ) : (
           <>
             <Reveal className="max-w-4xl">
-              <ArticleCard a={lead} locale={lang} dict={dict} large />
+              <ArticleCard a={lead} locale={lang} dict={dict} large surface="paper" />
             </Reveal>
             {rest.length > 0 && (
-              <div className="mt-20 grid gap-x-10 gap-y-16 md:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-16 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
                 {rest.map((a, i) => (
-                  <Reveal key={a.id} delay={(i % 3) * 0.08}>
-                    <ArticleCard a={a} locale={lang} dict={dict} />
+                  <Reveal key={a.id} delay={(i % 3) * 0.08} className="h-full">
+                    <ArticleCard a={a} locale={lang} dict={dict} surface="paper" />
                   </Reveal>
                 ))}
               </div>
@@ -65,6 +66,7 @@ export default async function JournalPage({ params, searchParams }: PageProps<"/
           </>
         )}
       </Container>
+      </PageSheet>
     </>
   );
 }

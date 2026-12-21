@@ -5,27 +5,17 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X, Phone, UserRound } from "lucide-react";
-import { cn } from "@/lib/cn";
-import {
-  localePath,
-  stripLocale,
-  type Locale,
-  type Dictionary,
-} from "@/lib/i18n";
+import { localePath, stripLocale, type Locale, type Dictionary } from "@/lib/i18n";
 
-export function Header({
-  locale,
-  dict,
-  phone,
-}: {
-  locale: Locale;
-  dict: Dictionary["nav"];
-  phone: string;
-}) {
+/**
+ * Floating navigation: transparent over each page's opening scene, then a
+ * glass bar once the visitor scrolls. On phones and tablets the menu opens
+ * full screen.
+ */
+export function Header({ locale, dict, phone }: { locale: Locale; dict: Dictionary["nav"]; phone: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const bare = stripLocale(pathname);
-  const overHero = bare === "/";
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -58,23 +48,17 @@ export function Header({
     };
   }, [open]);
 
-  const solid = scrolled || !overHero || open;
+  const ta = locale === "ta";
   const links = [
-    { href: "/", label: locale === "ta" ? "முகப்பு" : "Home" },
+    { href: "/", label: ta ? "முகப்பு" : "Home" },
     { href: "/temples", label: dict.temples },
     { href: "/festivals", label: dict.festivals },
-    {
-      href: "/pilgrimage-guides",
-      label: locale === "ta" ? "யாத்திரை" : "Pilgrimage Guides",
-    },
-    { href: "/journal", label: dict.journal },
-    {
-      href: "/#experiences",
-      label: locale === "ta" ? "அனுபவங்கள்" : "Experiences",
-    },
-    { href: "/#about", label: locale === "ta" ? "அறிமுகம்" : "About" },
+    { href: "/pilgrimage-guides", label: ta ? "யாத்திரை" : "Pilgrimage" },
+    { href: "/journal", label: ta ? dict.journal : "Journal" },
+    { href: "/destinations", label: ta ? "சுற்றுலாத் தலங்கள்" : "Destinations" },
     { href: "/accommodation", label: dict.stay },
   ];
+  const isActive = (href: string) => (href === "/" ? bare === "/" : bare === href || bare.startsWith(href + "/"));
   const other: Locale = locale === "en" ? "ta" : "en";
 
   function switchLanguage(event: { preventDefault: () => void }) {
@@ -85,86 +69,35 @@ export function Header({
   }
 
   return (
-    <header
-      className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-all duration-700 ease-[var(--ease-luxe)]",
-        solid
-          ? "bg-forest-deep/95 shadow-[0_1px_0_rgb(197_164_109/0.25)] backdrop-blur-md"
-          : "border-b border-white/15 bg-gradient-to-b from-black/45 to-transparent",
-      )}
-    >
-      <div
-        className={cn(
-          "mx-auto flex max-w-[1400px] items-center justify-between px-5 transition-all duration-700 md:px-10",
-          solid ? "h-16" : "h-24",
-        )}
-      >
-        <Link
-          href={localePath(locale, "/")}
-          className="relative z-10 flex items-center"
-          onClick={() => setOpen(false)}
-          aria-label="Ananta Vihara — home"
-        >
-          <Image
-            src="/images/brand/logo-ivory.png"
-            alt="Ananta Vihara"
-            width={496}
-            height={267}
-            priority
-            className={cn(
-              "h-auto transition-all duration-700",
-              solid ? "w-[92px]" : "w-[90px] sm:w-[142px]",
-            )}
-          />
+    <header className="cine-header" data-state={scrolled || open ? "solid" : "top"} data-open={open}>
+      <div className="cine-header-bar">
+        <Link href={localePath(locale, "/")} className="relative z-10 flex shrink-0 items-center" onClick={() => setOpen(false)} aria-label="Ananta Vihara — home">
+          <Image src="/images/brand/logo-ivory.png" alt="Ananta Vihara" width={496} height={267} loading="eager" sizes="150px" className="cine-logo" />
         </Link>
 
-        <nav
-          className="hidden items-center gap-[1.35vw] xl:flex"
-          aria-label="Primary"
-        >
-          {links.map((l) => {
-            const active = bare === l.href || bare.startsWith(l.href + "/");
-            return (
-              <Link
-                key={l.href}
-                href={localePath(locale, l.href)}
-                className={cn(
-                  "link-underline text-[0.84rem] font-semibold tracking-normal text-ivory hover:text-ivory",
-                  active && "text-gold",
-                  locale === "ta" &&
-                    "tracking-normal normal-case text-[0.76rem]",
-                )}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
+        <nav className="cine-nav" aria-label="Primary">
+          {links.map((l) => (
+            <Link key={l.href} href={localePath(locale, l.href)} aria-current={isActive(l.href) ? "page" : undefined}>
+              {l.label}
+            </Link>
+          ))}
         </nav>
 
-        <div className="relative z-10 flex items-center gap-3">
+        <div className="relative z-10 flex items-center gap-2.5 sm:gap-4">
           <Link
             href={localePath(other, bare)}
             onNavigate={switchLanguage}
             hrefLang={other}
             aria-label={dict.languageLabel}
-            className="text-[0.8rem] text-ivory hover:text-gold"
+            className="text-[0.82rem] font-semibold text-ivory/90 hover:text-gold-bright"
             prefetch={false}
           >
             {dict.language}
           </Link>
-          <Link
-            href={localePath(locale, "/account")}
-            aria-label={dict.account}
-            title={dict.account}
-            className="hidden p-1 text-ivory hover:text-gold xl:block"
-          >
+          <Link href={localePath(locale, "/account")} aria-label={dict.account} title={dict.account} className="hidden p-1 text-ivory/90 hover:text-gold-bright xl:block">
             <UserRound size={18} />
           </Link>
-          <Link
-            onClick={() => setOpen(false)}
-            href={localePath(locale, "/book")}
-            className="btn btn-ghost-light !min-h-10 !px-2 !text-[0.72rem] sm:!px-4"
-          >
+          <Link onClick={() => setOpen(false)} href={localePath(locale, "/book")} className="btn btn-gold cine-header-cta">
             {dict.book}
           </Link>
           <button
@@ -175,57 +108,43 @@ export function Header({
             aria-label={open ? dict.close : dict.menu}
             onClick={() => setOpen((o) => !o)}
           >
-            {open ? <X size={24} /> : <Menu size={24} />}
+            {open ? <X size={26} /> : <Menu size={26} />}
           </button>
         </div>
       </div>
 
-      <div
-        id="mobile-nav"
-        className={cn(
-          "absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto pb-12 bg-forest-deep px-6 pt-10 transition-[opacity,visibility] duration-500 xl:hidden",
-          open ? "visible opacity-100" : "invisible opacity-0",
-        )}
-      >
-        <nav className="flex flex-col gap-5" aria-label="Mobile">
+      <div id="mobile-nav" className="cine-menu" data-open={open} aria-hidden={!open} inert={!open}>
+        <nav aria-label="Mobile">
           {links.map((l, i) => (
             <Link
               key={l.href}
               href={localePath(locale, l.href)}
               onClick={() => setOpen(false)}
-              className="font-display text-3xl text-ivory transition-all duration-700"
-              style={{
-                transitionDelay: open ? `${80 + i * 50}ms` : "0ms",
-                transform: open ? "none" : "translateY(12px)",
-                opacity: open ? 1 : 0,
-              }}
+              className="cine-menu-link"
+              aria-current={isActive(l.href) ? "page" : undefined}
+              style={{ transitionDelay: open ? `${80 + i * 45}ms` : "0ms" }}
             >
+              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               {l.label}
             </Link>
           ))}
-          <div className="hairline my-4" />
-          <Link
-            href={localePath(locale, "/account")}
-            onClick={() => setOpen(false)}
-            className="text-ivory/80"
-          >
-            {dict.account}
+        </nav>
+        <div className="mt-10 flex flex-col gap-4 text-ivory/85">
+          <Link href={localePath(locale, "/book")} onClick={() => setOpen(false)} className="btn btn-gold btn-lg w-full">
+            {dict.book}
           </Link>
-          <Link
-            href={localePath(other, bare)}
-            onNavigate={switchLanguage}
-            hrefLang={other}
-            className="text-gold"
-          >
+          <Link href={localePath(locale, "/account")} onClick={() => setOpen(false)} className="mt-2 inline-flex items-center gap-2">
+            <UserRound size={16} className="text-gold-bright" /> {dict.account}
+          </Link>
+          <Link href={localePath(other, bare)} onNavigate={switchLanguage} hrefLang={other} className="font-semibold text-gold-bright">
             {dict.language}
           </Link>
-          <a
-            href={`tel:${phone.replace(/\s/g, "")}`}
-            className="mt-2 inline-flex items-center gap-2 text-ivory/80"
-          >
-            <Phone size={16} /> {phone}
-          </a>
-        </nav>
+          {phone && (
+            <a href={`tel:${phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-2">
+              <Phone size={16} className="text-gold-bright" /> {phone}
+            </a>
+          )}
+        </div>
       </div>
     </header>
   );

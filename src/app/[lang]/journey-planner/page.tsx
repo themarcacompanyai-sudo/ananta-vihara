@@ -6,7 +6,7 @@ import { listPublicTemples } from "@/server/services/content";
 import { listCircuits } from "@/server/services/planner";
 import { distanceLabel } from "@/server/view-models";
 import { alternates } from "@/server/seo";
-import { Container, PageHero } from "@/components/site/Section";
+import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { JourneyPlanner } from "@/components/planner/JourneyPlanner";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,8 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageHero eyebrow={dict.nav.planner} title={dict.planner.title} intro={dict.planner.intro} image="/images/property/courtyard-1.jpeg" />
+      <PageHero eyebrow={dict.nav.planner} title={dict.planner.title} intro={dict.planner.intro} />
+      <PageSheet>
       <Container className="py-16">
         {temples.length === 0 ? (
           <p className="text-stone">{dict.planner.noTemples}</p>
@@ -45,6 +46,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
           />
         )}
       </Container>
+      </PageSheet>
     </>
   );
 }

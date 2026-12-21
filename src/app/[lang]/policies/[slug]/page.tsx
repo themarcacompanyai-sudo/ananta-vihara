@@ -4,7 +4,7 @@ import { isLocale } from "@/lib/i18n";
 import { siteContext } from "@/server/site";
 import { POLICY_SLUGS, policyDocument, type PolicySlug } from "@/server/policies";
 import { alternates } from "@/server/seo";
-import { Container } from "@/components/site/Section";
+import { Container, PageSheet } from "@/components/site/Section";
 
 export const dynamic = "force-dynamic";
 
@@ -27,23 +27,25 @@ export default async function PolicyPage({ params }: PageProps<"/[lang]/policies
   const doc = policyDocument(slug, settings);
   return (
     <>
-      <section className="bg-forest-deep pt-32 pb-14 text-ivory md:pt-40">
-        <Container className="max-w-3xl">
-          <p className="eyebrow !text-gold">{dict.footer.policies}</p>
-          <h1 className="display-lg mt-3 !text-ivory">{doc.title}</h1>
+      <section className="cine-mast is-compact">
+        <Container className="w-full max-w-3xl">
+          <p className="eyebrow">{dict.footer.policies}</p>
+          <h1 className="type-page cine-mast-title mt-4">{doc.title}</h1>
         </Container>
       </section>
+      <PageSheet>
       <Container className="max-w-3xl py-16">
-        {lang === "ta" && <p className="mb-10 border-l-2 border-gold bg-cream px-4 py-3 text-sm">கொள்கைகளின் தமிழ் பதிப்பு மதிப்பாய்வில் உள்ளது — ஆங்கிலப் பதிப்பு காட்டப்படுகிறது.</p>}
+        {lang === "ta" && <p className="mb-10 rounded-md border-l-2 border-gold bg-cream px-4 py-3 text-sm">கொள்கைகளின் தமிழ் பதிப்பு மதிப்பாய்வில் உள்ளது — ஆங்கிலப் பதிப்பு காட்டப்படுகிறது.</p>}
         <div lang="en" className="space-y-12">
           {doc.sections.map((s) => (
             <section key={s.h}>
-              <h2 className="font-display text-3xl">{s.h}</h2>
+              <h2 className="type-card">{s.h}</h2>
               <div className="mt-4 space-y-3 leading-[1.85] text-charcoal/85">{s.p.map((p) => <p key={p}>{p}</p>)}</div>
             </section>
           ))}
         </div>
       </Container>
+      </PageSheet>
     </>
   );
 }

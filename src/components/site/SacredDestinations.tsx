@@ -47,7 +47,7 @@ export function SacredDestinations({
 
   return (
     <div className="grid gap-8 lg:grid-cols-12">
-      <ol className="space-y-px lg:col-span-5" aria-label="Temples">
+      <ol className="min-w-0 space-y-px lg:col-span-5" aria-label="Temples">
         {items.map((t, idx) => (
           <li key={t.id}>
             <button
@@ -57,11 +57,11 @@ export function SacredDestinations({
               aria-pressed={active === t.id}
               className={cn(
                 "group flex w-full items-baseline gap-5 border-b border-mist py-5 text-left transition-colors duration-500",
-                active === t.id ? "text-forest" : "text-charcoal/70 hover:text-forest",
+                active === t.id ? "text-forest" : "text-charcoal hover:text-forest",
               )}
             >
-              <span className="w-6 font-display text-lg text-gold">{String(idx + 1).padStart(2, "0")}</span>
-              <span className="flex-1">
+              <span className="w-6 font-display text-lg text-gold-deep">{String(idx + 1).padStart(2, "0")}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <span className="block font-display text-2xl leading-tight">{t.name}</span>
                 <span className="mt-1 flex items-center gap-1.5 text-sm text-stone"><MapPin size={13} />{t.town} · {t.distanceLabel}</span>
               </span>
@@ -70,7 +70,7 @@ export function SacredDestinations({
           </li>
         ))}
       </ol>
-      <div className="lg:col-span-7">
+      <div className="min-w-0 lg:col-span-7">
         <div className="relative aspect-[4/3] overflow-hidden bg-cream shadow-soft">
           {markers.length > 0 ? (
             <LeafletMap markers={markers} activeId={active} onSelect={setActive} className="h-full w-full" />

@@ -69,6 +69,7 @@ test("Staff console and role enforcement", async ({ page }) => {
   for (const path of [
     "",
     "/media",
+    "/cinematic",
     "/reviews",
     "/planner",
     "/articles",
@@ -93,6 +94,53 @@ test("Staff console and role enforcement", async ({ page }) => {
   }
   await login(page, "reception@dev.local");
   expect((await page.request.get(root + "/reviews")).status()).toBe(403);
+});
+test("Living background follows the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const bg = page.locator("#cine-bg");
+  for (const [path, scene] of [
+    ["/temples", "temples"],
+    ["/festivals", "festivals"],
+    ["/accommodation", "accommodation"],
+    ["/contact", "contact"],
+    ["/", "hero"],
+  ]) {
+    await page.goto(path);
+    await expect(bg, path).toHaveAttribute("data-scene", scene);
+  }
+  // Homepage chapters change the scene as they scroll into view.
+  const stay = page.locator("#stay");
+  if (await stay.count()) {
+    await stay.scrollIntoViewIfNeeded();
+    await expect(bg).toHaveAttribute("data-scene", "accommodation", { timeout: 10000 });
+  }
+  // Decorative layers stay out of the accessibility tree.
+  await expect(bg).toHaveAttribute("aria-hidden", "true");
+});
+test("Cinematic studio publishes only rights-confirmed images", async ({ page }) => {
+  await login(page);
+  const api = page.request;
+  const url = root + "/cinematic";
+  const { data } = await (await api.get(url)).json();
+  expect(data.live.version).toBeNull();
+  const config = data.live.config;
+  const refused = await api.put(url, { headers, data: { baseVersion: null, note: "", config } });
+  expect(refused.status()).toBe(422);
+  expect(await refused.text()).toContain("rights");
+  for (const scene of Object.values(config.scenes) as { slides: { rightsConfirmed: boolean }[] }[])
+    for (const slide of scene.slides) slide.rightsConfirmed = true;
+  const ok = await api.put(url, { headers, data: { baseVersion: null, note: "e2e", config } });
+  expect(ok.status(), await ok.text()).toBe(200);
+  const version = (await ok.json()).data.version;
+  const stale = await api.put(url, { headers, data: { baseVersion: null, note: "", config } });
+  expect(stale.status()).toBe(409);
+  await page.goto("/admin/cinematic");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cinematic Media Studio");
+  await expect(page.getByText("v" + version, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Festivals/ }).first().click();
+  await expect(page.getByText(/No photographs: this scene shows its painted atmosphere/)).toBeVisible();
+  await login(page, "reception@dev.local");
+  expect((await page.request.get(url)).status()).toBe(403);
 });
 test("Library add, update and remove", async ({ page }) => {
   await login(page);

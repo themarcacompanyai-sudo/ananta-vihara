@@ -23,6 +23,7 @@ export const ADMIN_NAV: NavItem[] = [
   { group: "Spiritual tourism", href: "/admin/articles", label: "Articles", icon: "Newspaper", permission: "articles.manage" },
   { group: "Spiritual tourism", href: "/admin/content-calendar", label: "Content Calendar", icon: "CalendarDays", permission: "articles.manage" },
   { group: "Spiritual tourism", href: "/admin/media", label: "Media Library", icon: "Images", permission: "media.manage" },
+  { group: "Spiritual tourism", href: "/admin/cinematic", label: "Cinematic Media Studio", icon: "Clapperboard", permission: "cinematic.manage" },
   { group: "Spiritual tourism", href: "/admin/planner", label: "Journey Planner", icon: "Route", permission: "planner.manage" },
   { group: "Spiritual tourism", href: "/admin/reviews", label: "Reviews", icon: "MessageSquareQuote", permission: "reviews.manage" },
   { group: "Business", href: "/admin/insights", label: "Business Analytics", icon: "BarChart3", permission: "analytics.view" },

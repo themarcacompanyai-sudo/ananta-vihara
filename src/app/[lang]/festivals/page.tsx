@@ -10,7 +10,7 @@ import { siteContext } from "@/server/site";
 import { listFestivalsBetween, listUpcomingFestivals, type Festival } from "@/server/services/content";
 import { festivalDates } from "@/server/view-models";
 import { alternates } from "@/server/seo";
-import { Container, DemoBadge, PageHero } from "@/components/site/Section";
+import { Container, DemoBadge, PageHero, PageSheet } from "@/components/site/Section";
 import { Reveal } from "@/components/site/Reveal";
 
 export const dynamic = "force-dynamic";
@@ -63,24 +63,25 @@ export default async function FestivalsPage({ params, searchParams }: PageProps<
 
   return (
     <>
-      <PageHero eyebrow={F.eyebrow} title={F.title} intro={F.intro} image="/images/property/courtyard-1.jpeg" />
+      <PageHero eyebrow={F.eyebrow} title={F.title} intro={F.intro} />
+      <PageSheet>
       <Container className="py-16">
         {usedCats.length > 1 && (
           <nav aria-label={F.allCategories} className="mb-10 flex flex-wrap gap-2">
             {["", ...usedCats].map((c) => (
-              <Link key={c || "all"} href={href(month, c)} aria-current={c === category ? "true" : undefined} className={cn("border px-4 py-2 text-xs tracking-[0.15em] uppercase transition-colors", c === category ? "border-forest bg-forest text-ivory" : "border-mist hover:border-forest")}>
+              <Link key={c || "all"} href={href(month, c)} aria-current={c === category ? "true" : undefined} className={cn("rounded-[4px] border px-4 py-2 text-xs font-bold tracking-[0.15em] uppercase transition-colors", c === category ? "border-forest bg-forest text-ivory" : "border-mist hover:border-forest")}>
                 {c ? cats[c] : F.allCategories}
               </Link>
             ))}
           </nav>
         )}
 
-        <section aria-labelledby="cal-h" className="bg-white p-6 shadow-soft md:p-10">
+        <section aria-labelledby="cal-h" className="rounded-xl bg-white p-6 shadow-soft md:p-10">
           <div className="flex items-center justify-between">
             <Link href={href(shiftMonth(month, -1))} aria-label={F.prev} className="p-2 hover:text-gold"><ChevronLeft /></Link>
             <div className="text-center">
               <h2 id="cal-h" className="display-md">{monthLabel}</h2>
-              {month !== today.slice(0, 7) && <Link href={href(today.slice(0, 7))} className="text-xs text-gold">{F.thisMonth}</Link>}
+              {month !== today.slice(0, 7) && <Link href={href(today.slice(0, 7))} className="text-xs font-semibold text-gold-deep">{F.thisMonth}</Link>}
             </div>
             <Link href={href(shiftMonth(month, 1))} aria-label={F.next} className="p-2 hover:text-gold"><ChevronRight /></Link>
           </div>
@@ -97,7 +98,7 @@ export default async function FestivalsPage({ params, searchParams }: PageProps<
                   <ul className="mt-1 space-y-1">
                     {evs.map((f) => (
                       <li key={f.id}>
-                        <Link href={localePath(lang, `/festivals/${f.slug}`)} className="block truncate bg-forest/90 px-2 py-1 text-[0.7rem] text-ivory hover:bg-forest" title={pick(f, "name", lang)}>
+                        <Link href={localePath(lang, `/festivals/${f.slug}`)} className="block truncate rounded-[3px] bg-forest px-2 py-1 text-[0.7rem] font-semibold text-ivory hover:bg-emerald" title={pick(f, "name", lang)}>
                           {pick(f, "name", lang)}
                         </Link>
                       </li>
@@ -130,22 +131,22 @@ export default async function FestivalsPage({ params, searchParams }: PageProps<
               {upList.map((f, i) => {
                 const d = festivalDates(f, lang, dict);
                 return (
-                  <Reveal as="li" key={f.id} delay={(i % 3) * 0.08} className="group h-full bg-white shadow-soft">
+                  <Reveal as="li" key={f.id} delay={(i % 3) * 0.08} className="group h-full overflow-hidden rounded-lg bg-white shadow-soft transition-shadow duration-700 hover:shadow-lift">
                       <Link href={localePath(lang, `/festivals/${f.slug}`)} className="block h-full">
                         <div className="relative aspect-[16/10] overflow-hidden bg-forest-deep">
                           {f.cover_image_url ? (
-                            <Image src={f.cover_image_url} alt={f.cover_image_alt} fill sizes="33vw" className="object-cover transition-transform duration-[1.4s] group-hover:scale-105" />
+                            <Image src={f.cover_image_url} alt={f.cover_image_alt} fill sizes="(min-width:1024px) 33vw, (min-width:768px) 50vw, 100vw" className="object-cover photo-grade transition-transform duration-[1.4s] group-hover:scale-105" />
                           ) : (
-                            <div className="grain absolute inset-0 flex flex-col justify-end bg-gradient-to-br from-forest to-forest-deep p-6">
-                              <p className="font-display text-6xl leading-none text-gold/80">{formatDate(f.starts_on, lang, { day: "numeric" })}</p>
-                              <p className="mt-2 text-xs tracking-[0.3em] text-ivory/60 uppercase">{formatDate(f.starts_on, lang, { month: "long", year: "numeric" })}</p>
+                            <div className="grain absolute inset-0 flex flex-col justify-end bg-[radial-gradient(circle_at_20%_85%,rgb(255_196_104/0.35),transparent_45%),linear-gradient(160deg,#1d140c,#0b2923)] p-6">
+                              <p className="font-display text-7xl leading-none text-gold-bright">{formatDate(f.starts_on, lang, { day: "numeric" })}</p>
+                              <p className="mt-2 text-xs font-bold tracking-[0.3em] text-ivory/80 uppercase">{formatDate(f.starts_on, lang, { month: "long", year: "numeric" })}</p>
                             </div>
                           )}
                           {f.is_demo && <span className="absolute top-3 left-3"><DemoBadge label={dict.common.demo} /></span>}
                         </div>
                         <div className="p-6">
-                          <p className="text-[0.7rem] tracking-[0.2em] text-gold uppercase">{cats[f.category] ?? f.category} · {d.duration}</p>
-                          <h3 className="mt-2 font-display text-2xl group-hover:text-forest">{pick(f, "name", lang)}</h3>
+                          <p className="text-[0.7rem] font-bold tracking-[0.2em] text-gold-deep uppercase">{cats[f.category] ?? f.category} · {d.duration}</p>
+                          <h3 className="type-card mt-2 group-hover:text-emerald">{pick(f, "name", lang)}</h3>
                           <p className="mt-1 text-sm text-stone">{d.date}{f.temple_name_en ? ` · ${lang === "ta" && f.temple_name_ta ? f.temple_name_ta : f.temple_name_en}` : ""}</p>
                           <p className="mt-3 line-clamp-3 text-sm text-charcoal/80">{pick(f, "summary", lang)}</p>
                         </div>
@@ -157,6 +158,7 @@ export default async function FestivalsPage({ params, searchParams }: PageProps<
           )}
         </section>
       </Container>
+      </PageSheet>
     </>
   );
 }

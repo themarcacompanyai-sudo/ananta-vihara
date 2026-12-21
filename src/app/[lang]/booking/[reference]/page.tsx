@@ -8,7 +8,7 @@ import { formatINR } from "@/lib/money";
 import { siteContext } from "@/server/site";
 import { getBookingByReference, getBookingDetails, guestCanCancel, tokenMatches } from "@/server/services/bookings";
 import { integrations } from "@/server/env";
-import { Container } from "@/components/site/Section";
+import { Container, PageSheet } from "@/components/site/Section";
 import { CancelBooking, PayNow } from "@/components/booking/BookingActions";
 
 export const dynamic = "force-dynamic";
@@ -48,22 +48,23 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <section className="bg-forest-deep pt-32 pb-16 text-ivory md:pt-40">
-        <Container>
-          <p className="eyebrow !text-gold">
+      <section className="cine-mast is-compact">
+        <Container className="w-full">
+          <p className="eyebrow">
             {d.reference} · <span className="font-mono tracking-[0.25em]">{b.reference}</span>
           </p>
-          <h1 className="display-lg mt-4 !text-ivory">{header[0]}</h1>
-          {header[1] && <p className="mt-4 max-w-2xl text-lg text-ivory/70">{header[1]}</p>}
-          {holdActive && <p className="mt-3 text-sm text-gold">{t(d.holdExpires, { time: formatDateTime(b.hold_expires_at!, lang) })}</p>}
+          <h1 className="type-page cine-mast-title mt-4">{header[0]}</h1>
+          {header[1] && <p className="cine-mast-intro mt-4 max-w-2xl">{header[1]}</p>}
+          {holdActive && <p className="mt-3 text-sm font-semibold text-gold-bright">{t(d.holdExpires, { time: formatDateTime(b.hold_expires_at!, lang) })}</p>}
         </Container>
       </section>
 
+      <PageSheet>
       <Container className="grid gap-12 py-16 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
-          <section className="bg-white p-8 shadow-soft">
+          <section className="rounded-lg bg-white p-8 shadow-soft">
             <p className="eyebrow">{d.stayDetails}</p>
-            <h2 className="mt-3 font-display text-3xl">{roomName}</h2>
+            <h2 className="type-card mt-3">{roomName}</h2>
             <dl className="mt-6 grid gap-6 text-sm sm:grid-cols-3">
               <div>
                 <dt className="field-label">{dict.search.checkIn}</dt>
@@ -85,8 +86,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </section>
 
           {holdActive && due > 0 && (
-            <section className="bg-cream p-8">
-              <h2 className="font-display text-2xl">{d.completePayment}</h2>
+            <section className="rounded-lg border border-gold/40 bg-cream p-8">
+              <h2 className="type-card">{d.completePayment}</h2>
               <div className="mt-5">
                 {integrations.razorpay() ? (
                   <PayNow reference={b.reference} token={token} amountPaise={due} locale={lang} dict={d} />
@@ -138,7 +139,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         </div>
 
         <aside className="space-y-6 lg:col-span-4">
-          <div className="bg-forest p-7 text-ivory">
+          <div className="rounded-lg bg-forest p-7 text-ivory shadow-cinema">
             <p className="field-label !text-ivory/60">{d.priceBreakdown}</p>
             <ul className="mt-4 space-y-2 text-sm">
               <li className="flex justify-between">
@@ -156,7 +157,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 </li>
               )}
               {["requested", "confirmed", "checked_in"].includes(b.status) && balance > 0 && (
-                <li className="flex justify-between text-gold">
+                <li className="flex justify-between text-gold-bright">
                   <span>{d.balance}</span>
                   <span>{formatINR(balance, lang)}</span>
                 </li>
@@ -168,7 +169,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </a>
             )}
           </div>
-          <div className="bg-white p-7 text-sm shadow-soft">
+          <div className="rounded-lg bg-white p-7 text-sm shadow-soft">
             <p className="field-label">{dict.common.contactUs}</p>
             <ul className="mt-3 space-y-2">
               {contact.phones.map((p) => (
@@ -190,6 +191,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </div>
         </aside>
       </Container>
+      </PageSheet>
     </>
   );
 }
