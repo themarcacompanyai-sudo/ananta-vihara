@@ -23,8 +23,10 @@ async function createPostgres(url: string): Promise<Db> {
   const sql = postgres(url, {
     max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     idle_timeout: 20,
-    // Supabase transaction pooler (port 6543) does not support prepared statements.
+    // Supabase transaction pooler (port 6543): no prepared statements, and no pipelining.
+    // Pipelined queries on one pooled connection hang or return another query's rows.
     prepare: !/:6543\//.test(url),
+    ...(/:6543\//.test(url) ? { max_pipeline: 1 } : {}),
     ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require",
     types: {
       date: { to: DATE_OID, from: [DATE_OID], serialize: (x: string) => x, parse: (x: string) => x },
