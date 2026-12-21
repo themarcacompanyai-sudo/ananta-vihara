@@ -26,6 +26,8 @@ const DEV_COOKIE = "av_dev_session";
 
 function devAuthEnabled(): boolean {
   const e = env();
+  // Passwordless demo sign-in never runs on a hosted deployment, whatever APP_ENV says.
+  if (process.env.VERCEL) return false;
   return e.AUTH_PROVIDER === "dev" || (!integrations.supabaseAuth() && e.APP_ENV === "development");
 }
 

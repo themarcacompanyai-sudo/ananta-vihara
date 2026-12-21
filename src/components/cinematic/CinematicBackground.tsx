@@ -118,12 +118,11 @@ function BackgroundLayer({ layer, tier, onSettled }: { layer: Layer; tier: Motio
   }, [ready]);
 
   const quick = tier === "calm" || tier === "frugal";
-  const blur = tier === "full";
   return (
     <motion.div
       className="cine-stack"
-      initial={layer.initial ? false : { opacity: 0, ...(blur ? { filter: "blur(8px)" } : {}) }}
-      animate={ready ? { opacity: 1, ...(blur ? { filter: "blur(0px)" } : {}) } : undefined}
+      initial={layer.initial ? false : { opacity: 0 }}
+      animate={ready ? { opacity: 1 } : undefined}
       transition={{ duration: quick ? 0.45 : layer.crossfadeMs / 1000, ease: [0.45, 0, 0.2, 1] }}
       onAnimationComplete={() => onSettled(layer.id)}
     >

@@ -115,7 +115,8 @@ function ScenePhoto({
         loading="eager"
         fetchPriority={priority ? "high" : "auto"}
         draggable={false}
-        className={cn("cine-img", kenBurns && "is-kb", force && "is-forced")}
+        // Drift only sharp photographs: animating a blurred one re-blurs the whole screen every frame.
+        className={cn("cine-img", kenBurns && slide.blur === 0 && "is-kb", slide.blur > 0 && "is-blur", force && "is-forced")}
         style={style}
         onLoad={() => onReady?.()}
         onError={(e) => {

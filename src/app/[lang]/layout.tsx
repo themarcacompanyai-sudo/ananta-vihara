@@ -8,7 +8,6 @@ import { siteContext } from "@/server/site";
 import { env, integrations } from "@/server/env";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
-import { SmoothScroll } from "@/components/site/SmoothScroll";
 import { PageViewTracker } from "@/components/site/PageViewTracker";
 import { ConciergeLauncher } from "@/components/concierge/ConciergeLauncher";
 import { BrandIntro } from "@/components/site/BrandIntro";
@@ -18,7 +17,6 @@ import { getCinematicPlan } from "@/server/services/cinematic";
 import { BackgroundTransitionProvider } from "@/components/cinematic/BackgroundTransitionProvider";
 import { CinematicBackground } from "@/components/cinematic/CinematicBackground";
 import { MotionTierScript } from "@/components/cinematic/MotionTierScript";
-import { MotionToggle } from "@/components/cinematic/MotionToggle";
 import { ScrollProgressIndicator } from "@/components/cinematic/ScrollProgressIndicator";
 
 export function generateStaticParams() {
@@ -68,8 +66,6 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
         <main id="main">{children}</main>
         <Footer locale={lang} dict={dict} settings={settings} />
         {settings.features.ai_concierge && integrations.ai() && <ConciergeLauncher locale={lang} dict={dict.concierge} />}
-        <MotionToggle pauseLabel={dict.cinematic.pauseMotion} playLabel={dict.cinematic.playMotion} />
-        <SmoothScroll />
         <PageViewTracker locale={lang} />
         {gaId && (
           <>

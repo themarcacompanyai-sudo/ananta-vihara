@@ -34,7 +34,6 @@ export function BackgroundSection({
     const cleanups: Array<() => void> = [];
     const activate = () => cinema.setSection(pathname, scene);
     const preload = () => slides.forEach(preloadSlide);
-    const drift = document.getElementById("cine-drift");
 
     loadScrollKit()
       .then(({ ScrollTrigger }) => {
@@ -46,14 +45,6 @@ export function BackgroundSection({
           onToggle: (self) => {
             if (self.isActive) activate();
           },
-          // Depth: the background drifts a little against the scroll, desktop only.
-          onUpdate:
-            tier === "full" && drift
-              ? (self) => {
-                  if (!self.isActive || cinema.get().paused) return;
-                  drift.style.transform = `translate3d(0, ${((0.5 - self.progress) * 3).toFixed(3)}%, 0)`;
-                }
-              : undefined,
         });
         const near = ScrollTrigger.create({ trigger: el, start: "top bottom+=200%", once: true, onEnter: preload });
         cleanups.push(() => {

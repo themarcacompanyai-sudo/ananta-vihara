@@ -49,7 +49,7 @@ The browser picks a motion level before first paint (`html[data-motion]`):
 - **calm** (visitor prefers reduced motion): short fades only, no drift, rotation or entrance animation.
 - **frugal** (Save-Data, slow connection, low memory or few cores): one static background per page, no scroll switching, no grain.
 
-Visitors can pause motion with the button in the lower left; the choice is remembered. GSAP loads only when needed. Only the opening hero image is preloaded; others load as their chapter approaches.
+There is no on-screen pause button; visitors who set “reduce motion” in their device settings get the calm tier. Smooth-scroll hijacking, backdrop blur and blend modes are deliberately avoided to keep scrolling fast. GSAP loads only when needed. Only the opening hero image is preloaded; others load as their chapter approaches.
 
 ## Code
 
