@@ -72,23 +72,22 @@ export default async function FestivalPage({ params }: PageProps<"/[lang]/festiv
       {!f.is_demo && temple && <JsonLd data={ld} />}
       <JsonLd data={breadcrumbJsonLd(lang, [{ name: dict.common.home, path: "/" }, { name: dict.nav.festivals, path: "/festivals" }, { name, path: `/festivals/${slug}` }])} />
 
-      <PageBackdrop src={f.cover_image_url} id={`festival-${f.slug}`} tone="lamp" />
       <section className="cine-mast">
         <Container className="relative grid w-full items-end gap-10 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <nav aria-label="Breadcrumb" className="cine-in text-xs font-semibold tracking-wide text-ivory/75" style={{ "--d": "0s" } as CSSProperties}>
-              <Link href={localePath(lang, "/")} className="hover:text-ivory">{dict.common.home}</Link>
+            <nav aria-label="Breadcrumb" className="cine-in cine-mast-crumbs" style={{ "--d": "0s" } as CSSProperties}>
+              <Link href={localePath(lang, "/")} className="hover:text-forest">{dict.common.home}</Link>
               <span aria-hidden="true"> / </span>
-              <Link href={localePath(lang, "/festivals")} className="hover:text-ivory">{dict.nav.festivals}</Link>
+              <Link href={localePath(lang, "/festivals")} className="hover:text-forest">{dict.nav.festivals}</Link>
             </nav>
             <p className="eyebrow cine-in mt-8" style={{ "--d": ".05s" } as CSSProperties}>{cats[f.category] ?? f.category}</p>
             {f.is_demo && <div className="mt-3"><DemoBadge label={dict.common.demo} /></div>}
             <h1 className="type-page cine-mast-title cine-in mt-4 max-w-5xl" style={{ "--d": ".1s" } as CSSProperties}>{name}</h1>
-            <div className="cine-in mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm font-semibold text-ivory/85" style={{ "--d": ".18s" } as CSSProperties}>
-              <span className="flex items-center gap-2"><CalendarDays size={14} className="text-gold-bright" aria-hidden />{dates.date} · {dates.duration}</span>
+            <div className="cine-in mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm font-semibold text-stone" style={{ "--d": ".18s" } as CSSProperties}>
+              <span className="flex items-center gap-2"><CalendarDays size={14} className="text-gold-deep" aria-hidden />{dates.date} · {dates.duration}</span>
               {f.temple_name_en && (
-                <Link href={localePath(lang, `/temples/${f.temple_slug}`)} className="flex items-center gap-2 hover:text-gold-bright">
-                  <MapPin size={14} className="text-gold-bright" aria-hidden />
+                <Link href={localePath(lang, `/temples/${f.temple_slug}`)} className="flex items-center gap-2 hover:text-gold-deep">
+                  <MapPin size={14} className="text-gold-deep" aria-hidden />
                   {lang === "ta" && f.temple_name_ta ? f.temple_name_ta : f.temple_name_en}
                 </Link>
               )}
@@ -96,12 +95,13 @@ export default async function FestivalPage({ params }: PageProps<"/[lang]/festiv
           </div>
           {/* The date, set like an event poster. */}
           <div aria-hidden="true" className="glass-panel cine-in hidden min-w-44 px-8 py-7 text-center sm:block" style={{ "--d": ".26s" } as CSSProperties}>
-            <p className="text-xs font-bold tracking-[0.3em] text-gold-bright uppercase">{formatDate(f.starts_on, lang, { month: "long" })}</p>
-            <p className="mt-2 font-display text-[5.5rem] leading-none font-bold text-ivory">{formatDate(f.starts_on, lang, { day: "numeric" })}</p>
-            <p className="mt-2 text-sm font-semibold text-ivory/80">{formatDate(f.starts_on, lang, { year: "numeric" })}</p>
+            <p className="text-xs font-bold tracking-[0.3em] text-gold-deep uppercase">{formatDate(f.starts_on, lang, { month: "long" })}</p>
+            <p className="mt-2 font-display text-[5.5rem] leading-none font-semibold text-forest">{formatDate(f.starts_on, lang, { day: "numeric" })}</p>
+            <p className="mt-2 text-sm font-semibold text-stone">{formatDate(f.starts_on, lang, { year: "numeric" })}</p>
           </div>
         </Container>
       </section>
+      <PageBackdrop src={f.cover_image_url} id={`festival-${f.slug}`} tone="lamp" />
 
       <PageSheet>
       <Container className="grid gap-14 py-20 lg:grid-cols-12">

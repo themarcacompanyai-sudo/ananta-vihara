@@ -51,15 +51,14 @@ export default async function RoomPage({ params }: PageProps<"/[lang]/rooms/[slu
     <>
       <TrackView event="room_view" id={room.id} />
       <JsonLd data={breadcrumbJsonLd(lang, [{ name: dict.common.home, path: "/" }, { name: dict.nav.stay, path: "/accommodation" }, { name, path: `/rooms/${slug}` }])} />
-      <PageBackdrop src={coverImage(room)?.url} id={`room-${room.slug}`} tone="night" overlay={0.7} focalY={55} />
       <section className="cine-mast">
         <Container className="relative w-full">
-          <nav aria-label="Breadcrumb" className="cine-in text-xs font-semibold tracking-wide text-ivory/75" style={{ "--d": "0s" } as CSSProperties}>
-            <Link href={localePath(lang, "/")} className="hover:text-ivory">{dict.common.home}</Link>
+          <nav aria-label="Breadcrumb" className="cine-in cine-mast-crumbs" style={{ "--d": "0s" } as CSSProperties}>
+            <Link href={localePath(lang, "/")} className="hover:text-forest">{dict.common.home}</Link>
             <span aria-hidden="true"> / </span>
-            <Link href={localePath(lang, "/accommodation")} className="hover:text-ivory">{dict.nav.stay}</Link>
+            <Link href={localePath(lang, "/accommodation")} className="hover:text-forest">{dict.nav.stay}</Link>
             <span aria-hidden="true"> / </span>
-            <span className="text-ivory">{name}</span>
+            <span className="text-forest">{name}</span>
           </nav>
           <div className="mt-8 flex flex-wrap items-end justify-between gap-8">
             <div>
@@ -69,13 +68,14 @@ export default async function RoomPage({ params }: PageProps<"/[lang]/rooms/[slu
               <p className="cine-mast-intro cine-in mt-5 max-w-2xl" style={{ "--d": ".18s" } as CSSProperties}>{pick(room, "summary", lang)}</p>
             </div>
             <div className="glass-panel cine-in px-7 py-5 text-right" style={{ "--d": ".26s" } as CSSProperties}>
-              <p className="text-xs font-bold tracking-[0.25em] text-gold-bright uppercase">{dict.rooms.from}</p>
-              <p className="font-display text-5xl text-ivory">{formatINR(room.base_price_paise, lang)}</p>
-              <p className="text-sm text-ivory/80">{dict.rooms.perNight}</p>
+              <p className="text-xs font-bold tracking-[0.25em] text-gold-deep uppercase">{dict.rooms.from}</p>
+              <p className="font-display text-5xl text-forest">{formatINR(room.base_price_paise, lang)}</p>
+              <p className="text-sm text-stone">{dict.rooms.perNight}</p>
             </div>
           </div>
         </Container>
       </section>
+      <PageBackdrop src={coverImage(room)?.url} id={`room-${room.slug}`} tone="night" overlay={0.7} focalY={55} />
 
       <PageSheet>
       <Container className="grid gap-14 py-16 lg:grid-cols-12">

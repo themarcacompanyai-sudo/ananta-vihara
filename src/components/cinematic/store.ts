@@ -67,6 +67,7 @@ export const cinema = {
   },
   setTier(tier: MotionTier) {
     document.documentElement.dataset.motion = tier;
+    if (tier === "calm" || tier === "frugal") document.documentElement.classList.remove("rv");
     set({ tier });
   },
 };

@@ -1,12 +1,8 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { cn } from "@/lib/cn";
-import { useCinema } from "./store";
 
 export interface CinematicCardProps {
   href: string;
@@ -29,9 +25,9 @@ export interface CinematicCardProps {
 }
 
 /**
- * Photographic card: large image that eases in on hover, serif title,
- * gold rule, one clear call to action. The title link covers the card, so
- * there is a single tab stop. A gentle 3D tilt follows a mouse on desktop.
+ * Photographic card: white, with a fine border, a large image that eases in
+ * on hover, serif title, brass rule and one clear call to action. The title
+ * link covers the card, so there is a single tab stop.
  */
 export function CinematicCard({
   href,
@@ -50,25 +46,6 @@ export function CinematicCard({
   lang,
   className,
 }: CinematicCardProps) {
-  const tier = useCinema((s) => s.tier);
-  const paused = useCinema((s) => s.paused);
-  const tilt = tier === "full" && !paused;
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const rx = useSpring(useTransform(my, [-0.5, 0.5], [4, -4]), { stiffness: 150, damping: 20 });
-  const ry = useSpring(useTransform(mx, [-0.5, 0.5], [-5, 5]), { stiffness: 150, damping: 20 });
-
-  const move = (e: React.PointerEvent<HTMLElement>) => {
-    if (!tilt || e.pointerType !== "mouse") return;
-    const r = e.currentTarget.getBoundingClientRect();
-    mx.set((e.clientX - r.left) / r.width - 0.5);
-    my.set((e.clientY - r.top) / r.height - 0.5);
-  };
-  const leave = () => {
-    mx.set(0);
-    my.set(0);
-  };
-
   const media = (
     <div className={cn("cine-card-media", variant === "overlay" ? "absolute inset-0" : cn("relative", aspect))}>
       {image ? (
@@ -82,11 +59,8 @@ export function CinematicCard({
   );
 
   return (
-    <motion.article
+    <article
       lang={lang}
-      onPointerMove={move}
-      onPointerLeave={leave}
-      style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 1100 } : undefined}
       className={cn("cine-card group", `is-${variant}`, `on-${surface}`, variant === "overlay" && aspect, className)}
     >
       {media}
@@ -106,6 +80,6 @@ export function CinematicCard({
           </span>
         )}
       </div>
-    </motion.article>
+    </article>
   );
 }

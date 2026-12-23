@@ -55,7 +55,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           </p>
           <h1 className="type-page cine-mast-title mt-4">{header[0]}</h1>
           {header[1] && <p className="cine-mast-intro mt-4 max-w-2xl">{header[1]}</p>}
-          {holdActive && <p className="mt-3 text-sm font-semibold text-gold-bright">{t(d.holdExpires, { time: formatDateTime(b.hold_expires_at!, lang) })}</p>}
+          {holdActive && <p className="mt-3 text-sm font-semibold text-gold-deep">{t(d.holdExpires, { time: formatDateTime(b.hold_expires_at!, lang) })}</p>}
         </Container>
       </section>
 

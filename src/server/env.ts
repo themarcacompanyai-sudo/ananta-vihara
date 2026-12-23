@@ -26,6 +26,10 @@ const schema = z.object({
 
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default("claude-opus-5-5"),
+  /** Google Gemini, for the AI Blog Studio. Server-side only: never prefix with NEXT_PUBLIC_. */
+  GEMINI_API_KEY: z.string().optional(),
+  /** Any Gemini model id; the alias follows Google's current Flash model. */
+  GEMINI_MODEL: z.string().default("gemini-flash-latest"),
 
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Ananta Vihara <bookings@anantavihara.com>"),
@@ -65,6 +69,7 @@ export const integrations = {
   razorpay: () => Boolean(env().RAZORPAY_KEY_ID && env().RAZORPAY_KEY_SECRET),
   razorpayWebhook: () => Boolean(env().RAZORPAY_WEBHOOK_SECRET),
   ai: () => Boolean(env().ANTHROPIC_API_KEY),
+  gemini: () => Boolean(env().GEMINI_API_KEY),
   email: () => Boolean(env().RESEND_API_KEY),
   whatsapp: () => Boolean(env().WHATSAPP_PHONE_NUMBER_ID && env().WHATSAPP_ACCESS_TOKEN),
   routing: () =>

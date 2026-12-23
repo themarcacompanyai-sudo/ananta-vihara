@@ -18,4 +18,4 @@ Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Instal
 - src/app/admin contains protected pages. src/app/api/v1 contains HTTP handlers. Review privileges in src/lib/domain/rbac.ts.
 - src/server/services contains inventory, pricing, booking, editorial and reporting logic. Money is stored in paise. Stay dates use Asia/Kolkata and exclude the checkout night.
 - db/migrations contains ordered PostgreSQL migrations. db/local and db/seed are development-only.
-- [Deployment](DEPLOYMENT.md), [staff operations](OPERATIONS.md), [editorial workflow](DISCOVERY.md) and [launch decisions](LAUNCH.md) cover handover. [Cinematic background](CINEMATIC.md) explains the living background and its studio.
+- [Deployment](DEPLOYMENT.md), [staff operations](OPERATIONS.md), [editorial workflow](DISCOVERY.md) and [launch decisions](LAUNCH.md) cover handover. [Design and motion](CINEMATIC.md) explains the design tokens, motion system and Cinematic Media Studio.

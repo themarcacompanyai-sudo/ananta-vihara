@@ -15,7 +15,7 @@ import { RouteLoader } from "@/components/site/RouteLoader";
 import { Suspense } from "react";
 import { getCinematicPlan } from "@/server/services/cinematic";
 import { BackgroundTransitionProvider } from "@/components/cinematic/BackgroundTransitionProvider";
-import { CinematicBackground } from "@/components/cinematic/CinematicBackground";
+import { MotionDirector } from "@/components/cinematic/MotionDirector";
 import { MotionTierScript } from "@/components/cinematic/MotionTierScript";
 import { ScrollProgressIndicator } from "@/components/cinematic/ScrollProgressIndicator";
 
@@ -23,7 +23,7 @@ export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
 }
 
-export const viewport: Viewport = { themeColor: "#0B2923", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#FFFFFF", width: "device-width", initialScale: 1 };
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: { default: d.defaultTitle, template: `%s · ${d.siteName}` },
     description: d.defaultDescription,
     applicationName: d.siteName,
-    openGraph: { siteName: d.siteName, locale: locale === "ta" ? "ta_IN" : "en_IN", type: "website", images: ["/images/nearby/temple-dawn.png"] },
+    openGraph: { siteName: d.siteName, locale: locale === "ta" ? "ta_IN" : "en_IN", type: "website", images: ["/images/property/courtyard-2.jpeg"] },
     twitter: { card: "summary_large_image" },
     robots: env().APP_ENV === "production" ? { index: true, follow: true } : { index: false, follow: false },
     verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
@@ -53,13 +53,13 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
       <body className="av-site min-h-screen">
         <MotionTierScript />
         <BackgroundTransitionProvider plan={plan} locale={lang}>
-        <CinematicBackground />
+        <MotionDirector />
         <ScrollProgressIndicator />
         <BrandIntro />
         <Suspense fallback={null}>
           <RouteLoader />
         </Suspense>
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-gold focus:px-4 focus:py-2 focus:text-forest-deep">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-forest focus:px-4 focus:py-2 focus:text-white">
           Skip to content
         </a>
         <Header locale={lang} dict={dict.nav} phone={settings.contact.phones[0] ?? ""} />

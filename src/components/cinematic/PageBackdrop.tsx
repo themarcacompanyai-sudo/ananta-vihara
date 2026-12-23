@@ -1,63 +1,71 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { isAllowedImageSrc } from "@/lib/cinematic/schema";
-import type { PlanSlide } from "@/lib/cinematic/resolve";
 import type { Tone } from "@/lib/cinematic/scenes";
-import { cn } from "@/lib/cn";
-import { SceneLayerView } from "./SceneLayerView";
-
-const noop = () => () => {};
+import { Reveal } from "@/components/site/Reveal";
+import { loadScrollKit } from "./gsap";
+import { useCinema } from "./store";
 
 /**
- * A page's own photograph (a temple's cover, an article's lead image) laid
- * over the living background while the page is open. Rendered on the server
- * so it is the first thing painted; on client-side navigation it fades in.
- * Images from outside the site's own storage are ignored (no hotlinks).
+ * A page's own photograph (a temple's cover, an article's lead image),
+ * framed under the light masthead. It opens with a mask reveal and drifts a
+ * little slower than the page on desktop. Images from outside the site's own
+ * storage are ignored (no hotlinks).
  */
 export function PageBackdrop({
   src,
-  id = "page",
   focalX = 50,
   focalY = 45,
-  tone = "forest",
-  overlay = 0.66,
+  alt = "",
   caption,
 }: {
   src: string | null | undefined;
   id?: string;
   focalX?: number;
   focalY?: number;
+  /** Kept for older call sites; the light identity has no tinted atmospheres. */
   tone?: Tone;
   overlay?: number;
+  alt?: string;
   caption?: string;
 }) {
-  // false while hydrating server HTML, true when mounted by a client-side navigation.
-  const clientMount = useSyncExternalStore(noop, () => true, () => false);
-  const [entering] = useState(clientMount);
-  const slide = useMemo<PlanSlide | null>(
-    () =>
-      src && isAllowedImageSrc(src)
-        ? {
-            id: `backdrop-${id}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 48),
-            src,
-            mobileSrc: null,
-            focal: { x: focalX, y: focalY },
-            mobileFocal: null,
-            zoom: 1.05,
-            blur: 0,
-            caption_en: "",
-            caption_ta: "",
-            credit: "",
-          }
-        : null,
-    [src, id, focalX, focalY],
-  );
-  if (!slide) return null;
+  const inner = useRef<HTMLDivElement>(null);
+  const tier = useCinema((s) => s.tier);
+  const allowed = Boolean(src && isAllowedImageSrc(src));
+
+  useEffect(() => {
+    if (tier !== "full" || !inner.current) return;
+    const el = inner.current;
+    const trigger = el.parentElement;
+    let dead = false;
+    let revert = () => {};
+    loadScrollKit().then(({ gsap }) => {
+      if (dead) return;
+      const tween = gsap.fromTo(el, { yPercent: -5 }, { yPercent: 5, ease: "none", scrollTrigger: { trigger, start: "top bottom", end: "bottom top", scrub: 0.6 } });
+      revert = () => {
+        tween.scrollTrigger?.kill();
+        tween.revert();
+      };
+    });
+    return () => {
+      dead = true;
+      revert();
+    };
+  }, [tier]);
+
+  if (!allowed || !src) return null;
   return (
-    <div className={cn("cine-backdrop", entering && "is-entering")} aria-hidden="true">
-      <SceneLayerView slide={slide} tone={tone} overlay={overlay} kenBurns priority={!entering} />
-      {caption && <p className="cine-caption">{caption}</p>}
-    </div>
+    <figure className="cover-figure">
+      <div className="mx-auto max-w-[1400px] px-5 md:px-10">
+        <Reveal variant="mask" className="cover-figure-frame">
+          <div ref={inner} className="cover-figure-inner" style={{ "--fx": `${focalX}%`, "--fy": `${focalY}%` } as CSSProperties}>
+            <Image src={src} alt={alt} fill priority sizes="(min-width: 1400px) 1320px, 100vw" className="photo-grade" />
+          </div>
+        </Reveal>
+        {caption && <figcaption>{caption}</figcaption>}
+      </div>
+    </figure>
   );
 }

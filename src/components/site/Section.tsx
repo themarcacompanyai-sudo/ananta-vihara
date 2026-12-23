@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Reveal } from "./Reveal";
+import { Reveal, SplitWords } from "./Reveal";
 import { DisplayTitle, Eyebrow } from "@/components/cinematic/PremiumTypography";
 
 export function SectionHeading({
@@ -22,14 +22,24 @@ export function SectionHeading({
   id?: string;
 }) {
   return (
-    <Reveal className={cn("max-w-3xl", align === "center" && "mx-auto text-center", className)}>
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <div className={cn("rule-gold mt-5", align === "center" && "mx-auto")} />
-      <DisplayTitle id={id} size="section" className={cn("mt-6", light && "!text-ivory")}>
-        {title}
-      </DisplayTitle>
-      {intro && <p className="section-intro mt-5">{intro}</p>}
-    </Reveal>
+    <div className={cn("max-w-3xl", align === "center" && "mx-auto text-center", className)}>
+      <Reveal variant="fade">
+        <Eyebrow>{eyebrow}</Eyebrow>
+      </Reveal>
+      <Reveal variant="draw" delay={0.1} className={cn("rule-gold mt-5", align === "center" && "mx-auto [transform-origin:50%_50%]")} aria-hidden="true">
+        {null}
+      </Reveal>
+      <Reveal variant="words" delay={0.05}>
+        <DisplayTitle id={id} size="section" className={cn("mt-6", light && "!text-ivory")}>
+          <SplitWords text={title} />
+        </DisplayTitle>
+      </Reveal>
+      {intro && (
+        <Reveal delay={0.25}>
+          <p className="section-intro mt-5">{intro}</p>
+        </Reveal>
+      )}
+    </div>
   );
 }
 
@@ -38,13 +48,12 @@ export function Container({ children, className }: { children: ReactNode; classN
 }
 
 export function DemoBadge({ label }: { label: string }) {
-  return <span className="inline-block rounded-[3px] bg-gold px-2 py-0.5 text-[0.65rem] font-bold tracking-wider text-forest-deep uppercase">{label}</span>;
+  return <span className="inline-block rounded-[2px] bg-gold-deep px-2 py-0.5 text-[0.65rem] font-bold tracking-wider text-white uppercase">{label}</span>;
 }
 
 /**
- * Cinematic masthead for inner pages: transparent, so the page's scene in
- * the living background shows through, with the title set large over a
- * readable scrim. Pages pick their scene by route (src/lib/cinematic/scenes).
+ * Inner-page masthead: an ash band with a faint lattice and a brass rule,
+ * set under the header, with the page title in the editorial serif.
  */
 export function PageHero({
   eyebrow,
@@ -85,11 +94,22 @@ export function PageHero({
   );
 }
 
-/**
- * The ivory reading surface that carries a page's working content (lists,
- * forms, long text) over the living background, so nothing functional ever
- * sits on a busy photograph.
- */
+/** The white surface that carries a page's working content (lists, forms, long text). */
 export function PageSheet({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("paper-sheet", className)}>{children}</div>;
+}
+
+/** A thin brass ornament: two fading rules around a small lotus-diamond motif. */
+export function Ornament({ className }: { className?: string }) {
+  return (
+    <div className={cn("ornament w-full max-w-xs", className)} aria-hidden="true">
+      <svg width="34" height="14" viewBox="0 0 34 14" fill="none" stroke="currentColor" strokeWidth="1">
+        <path d="M17 1 23 7 17 13 11 7Z" />
+        <path d="M17 4.5 19.5 7 17 9.5 14.5 7Z" fill="currentColor" stroke="none" opacity=".55" />
+        <path d="M1 7h7M26 7h7" />
+        <circle cx="8.5" cy="7" r="1" fill="currentColor" stroke="none" />
+        <circle cx="25.5" cy="7" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    </div>
+  );
 }

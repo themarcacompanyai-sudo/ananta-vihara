@@ -186,6 +186,9 @@ export interface Article extends ArticleCard {
   tamil_reviewed: boolean;
   updated_at: Date;
   sources: { url: string | null; title: string; kind: string }[];
+  /** Reader questions with answers; each may carry a reviewed Tamil version. */
+  faqs: Array<{ q_en: string; a_en: string; q_ta?: string; a_ta?: string }>;
+  primary_keyword: string;
 }
 
 const ARTICLE_CARD = `
@@ -193,17 +196,56 @@ const ARTICLE_CARD = `
          a.reading_minutes, a.published_at, a.is_demo, c.slug as category_slug, c.name_en as category_en, c.name_ta as category_ta
     from articles a left join article_categories c on c.id = a.category_id`;
 
-export async function listPublishedArticles(opts: { limit?: number; category?: string; templeId?: string; festivalId?: string; excludeId?: string } = {}): Promise<ArticleCard[]> {
+const PUBLIC_ARTICLE = `a.status = 'published' and a.published_at <= now() and (a.is_demo or (a.approved_by is not null and exists(select 1 from article_sources refs where refs.article_id=a.id and refs.verified)))`;
+
+/** Escapes LIKE wildcards in a visitor's search text. */
+function likeText(s: string) {
+  return s.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
+export async function listPublishedArticles(opts: { limit?: number; offset?: number; category?: string; templeId?: string; festivalId?: string; excludeId?: string; q?: string } = {}): Promise<ArticleCard[]> {
   const demo = await demoAllowed();
+  const needle = opts.q?.trim().slice(0, 80) || null;
   return q<ArticleCard>(
     `${ARTICLE_CARD}
-      where a.status = 'published' and a.published_at <= now() and (a.is_demo or (a.approved_by is not null and exists(select 1 from article_sources refs where refs.article_id=a.id and refs.verified))) and (not a.is_demo or $1)
+      where ${PUBLIC_ARTICLE} and (not a.is_demo or $1)
         and ($2::text is null or c.slug = $2)
         and ($3::uuid is null or a.temple_id = $3)
         and ($4::uuid is null or a.festival_id = $4)
         and ($5::uuid is null or a.id <> $5)
-      order by a.published_at desc limit $6`,
-    [demo, opts.category ?? null, opts.templeId ?? null, opts.festivalId ?? null, opts.excludeId ?? null, opts.limit ?? 24],
+        and ($8::text is null or a.title_en ilike '%' || $8 || '%' or a.excerpt_en ilike '%' || $8 || '%' or a.primary_keyword ilike '%' || $8 || '%'
+             or array_to_string(a.keywords, ' ') ilike '%' || $8 || '%' or (a.tamil_reviewed and (a.title_ta ilike '%' || $8 || '%' or a.excerpt_ta ilike '%' || $8 || '%')))
+      order by a.published_at desc limit $6 offset $7`,
+    [demo, opts.category ?? null, opts.templeId ?? null, opts.festivalId ?? null, opts.excludeId ?? null, opts.limit ?? 24, opts.offset ?? 0, needle ? likeText(needle) : null],
+  );
+}
+
+/** How many published articles match (for "load more" and result counts). */
+export async function countPublishedArticles(opts: { category?: string; q?: string } = {}): Promise<number> {
+  const demo = await demoAllowed();
+  const needle = opts.q?.trim().slice(0, 80) || null;
+  const row = await q1<{ n: number }>(
+    `select count(*)::int n from articles a left join article_categories c on c.id = a.category_id
+      where ${PUBLIC_ARTICLE} and (not a.is_demo or $1)
+        and ($2::text is null or c.slug = $2)
+        and ($3::text is null or a.title_en ilike '%' || $3 || '%' or a.excerpt_en ilike '%' || $3 || '%' or a.primary_keyword ilike '%' || $3 || '%'
+             or array_to_string(a.keywords, ' ') ilike '%' || $3 || '%' or (a.tamil_reviewed and (a.title_ta ilike '%' || $3 || '%' or a.excerpt_ta ilike '%' || $3 || '%')))`,
+    [demo, opts.category ?? null, needle ? likeText(needle) : null],
+  );
+  return row?.n ?? 0;
+}
+
+/** Most-read published articles over the last 90 days (only articles that were actually read). */
+export async function listPopularArticles(limit = 4): Promise<ArticleCard[]> {
+  const demo = await demoAllowed();
+  return q<ArticleCard>(
+    `${ARTICLE_CARD}
+       join (select article_id, count(*) views from analytics_events
+              where event_type = 'article_view' and article_id is not null and created_at >= now() - interval '90 days'
+              group by article_id) v on v.article_id = a.id
+      where ${PUBLIC_ARTICLE} and (not a.is_demo or $1)
+      order by v.views desc, a.published_at desc limit $2`,
+    [demo, limit],
   );
 }
 
@@ -212,7 +254,8 @@ export async function getPublishedArticle(slug: string): Promise<Article | null>
   return q1<Article>(
     `select a.id,a.slug,a.title_en,a.excerpt_en,a.body_en,a.seo_title_en,a.meta_description_en,a.cover_alt_en,a.cover_image_url,a.keywords,a.temple_id,a.festival_id,a.tamil_reviewed,a.reading_minutes,a.published_at,a.updated_at,a.is_demo,
             case when a.tamil_reviewed then a.title_ta else '' end as title_ta, case when a.tamil_reviewed then a.excerpt_ta else '' end as excerpt_ta, case when a.tamil_reviewed then a.body_ta else '' end as body_ta, case when a.tamil_reviewed then a.seo_title_ta else '' end as seo_title_ta, case when a.tamil_reviewed then a.meta_description_ta else '' end as meta_description_ta, case when a.tamil_reviewed then a.cover_alt_ta else '' end as cover_alt_ta, (a.tamil_reviewed and trim(a.body_ta)<>'') as has_ta,c.slug as category_slug, c.name_en as category_en, c.name_ta as category_ta,
-            coalesce((select json_agg(json_build_object('url', s.url, 'title', s.title, 'kind', s.kind)) from article_sources s where s.article_id = a.id and s.verified), '[]'::json) as sources
+            coalesce((select json_agg(json_build_object('url', s.url, 'title', s.title, 'kind', s.kind)) from article_sources s where s.article_id = a.id and s.verified), '[]'::json) as sources,
+            a.faqs, a.primary_keyword
        from articles a left join article_categories c on c.id = a.category_id
       where a.slug = $1 and a.status = 'published' and a.published_at <= now() and (a.is_demo or (a.approved_by is not null and exists(select 1 from article_sources refs where refs.article_id=a.id and refs.verified))) and (not a.is_demo or $2)`,
     [slug, demo],
@@ -227,7 +270,9 @@ export async function listArticleCategories() {
 export async function publishDueArticles(): Promise<number> {
   const rows = await q(
     `update articles set status = 'published', published_at = scheduled_for
-      where status = 'scheduled' and scheduled_for <= now() returning id`,
+      where status = 'scheduled' and scheduled_for <= now() and approved_by is not null
+        and exists (select 1 from article_sources s where s.article_id = articles.id and s.verified)
+      returning id`,
   );
   return rows.length;
 }

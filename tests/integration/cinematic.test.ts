@@ -39,7 +39,7 @@ it("serves the built-in configuration until a version is published", async () =>
   expect(live.version).toBeNull();
   expect(live.config).toEqual(DEFAULT_CINEMATIC_CONFIG);
   const plan = await getCinematicPlan("2027-01-01");
-  expect(plan.hero.slides[0]?.src).toBe("/images/nearby/temple-dawn.png");
+  expect(plan.hero.slides[0]?.src).toBe("/images/property/courtyard-2.jpeg");
   expect(plan.festivals.slides).toEqual([]);
 });
 

@@ -19,7 +19,7 @@ export const ADMIN_NAV: NavItem[] = [
   { group: "Operations", href: "/admin/housekeeping", label: "Housekeeping", icon: "Sparkles", permission: "housekeeping.manage" },
   { group: "Spiritual tourism", href: "/admin/temples", label: "Temples", icon: "Landmark", permission: "temples.manage" },
   { group: "Spiritual tourism", href: "/admin/festivals", label: "Festival Calendar", icon: "CalendarHeart", permission: "festivals.manage" },
-  { group: "Spiritual tourism", href: "/admin/ai-studio", label: "AI Travel Studio", icon: "Wand2", permission: "ai.generate" },
+  { group: "Spiritual tourism", href: "/admin/ai-studio", label: "AI Blog Studio", icon: "Wand2", permission: "ai.generate" },
   { group: "Spiritual tourism", href: "/admin/articles", label: "Articles", icon: "Newspaper", permission: "articles.manage" },
   { group: "Spiritual tourism", href: "/admin/content-calendar", label: "Content Calendar", icon: "CalendarDays", permission: "articles.manage" },
   { group: "Spiritual tourism", href: "/admin/media", label: "Media Library", icon: "Images", permission: "media.manage" },

@@ -104,7 +104,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         <Container className="flex w-full flex-wrap items-end justify-between gap-6">
           <div>
             <h1 className="type-page cine-mast-title">{A.title}</h1>
-            <p className="mt-3 text-sm text-ivory/75">{t(A.signedInAs, { email: user.email })}</p>
+            <p className="mt-3 text-sm text-stone">{t(A.signedInAs, { email: user.email })}</p>
           </div>
           <SignOutButton label={A.signOut} locale={lang} />
         </Container>

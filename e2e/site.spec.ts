@@ -13,7 +13,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Nava Tirupati/,
+      /heritage meets serenity/i,
     );
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.screenshot({ path: info.outputPath("home.png") });
@@ -95,27 +95,36 @@ test("Staff console and role enforcement", async ({ page }) => {
   await login(page, "reception@dev.local");
   expect((await page.request.get(root + "/reviews")).status()).toBe(403);
 });
-test("Living background follows the page", async ({ page }) => {
+test("Hero and scroll reveals", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const bg = page.locator("#cine-bg");
-  for (const [path, scene] of [
-    ["/temples", "temples"],
-    ["/festivals", "festivals"],
-    ["/accommodation", "accommodation"],
-    ["/contact", "contact"],
-    ["/", "hero"],
-  ]) {
-    await page.goto(path);
-    await expect(bg, path).toHaveAttribute("data-scene", scene);
-  }
-  // Homepage chapters change the scene as they scroll into view.
-  const stay = page.locator("#stay");
-  if (await stay.count()) {
-    await stay.scrollIntoViewIfNeeded();
-    await expect(bg).toHaveAttribute("data-scene", "accommodation", { timeout: 10000 });
-  }
-  // Decorative layers stay out of the accessibility tree.
-  await expect(bg).toHaveAttribute("aria-hidden", "true");
+  await page.goto("/");
+  // The hero shows a real photograph of the property, from the studio's plan.
+  await expect(page.locator(".hero img").first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", /full|lite|calm|frugal/);
+  // Sections reveal as they scroll into view, and the content is never left hidden.
+  const story = page.locator("#story [data-reveal]").first();
+  await story.scrollIntoViewIfNeeded();
+  await expect(story).toBeVisible();
+  await expect
+    .poll(async () => story.evaluate((el) => el.classList.contains("is-in") || !document.documentElement.classList.contains("rv")), { timeout: 10000 })
+    .toBe(true);
+  // Inner pages open with a light masthead, not a dark full-screen background.
+  await page.goto("/temples");
+  await expect(page.locator("#cine-bg")).toHaveCount(0);
+});
+
+test("AI Blog Studio is staff-only and never publishes", async ({ page }) => {
+  expect((await page.request.post(root + "/blog-studio", { headers, data: { action: "check" } })).status()).toBe(401);
+  await login(page);
+  await page.goto("/admin/ai-studio");
+  await expect(page.getByRole("heading", { name: "AI Blog Studio" })).toBeVisible();
+  // Without a Gemini key the studio says so instead of failing later.
+  await expect(page.getByText("Gemini is not configured")).toBeVisible();
+  const res = await page.request.post(root + "/blog-studio", {
+    headers,
+    data: { action: "research", brief: { category: "temple-guides", primaryKeyword: "nava tirupati", articleType: "temple-guide" } },
+  });
+  expect(res.status()).toBe(503);
 });
 test("Cinematic studio publishes only rights-confirmed images", async ({ page }) => {
   await login(page);

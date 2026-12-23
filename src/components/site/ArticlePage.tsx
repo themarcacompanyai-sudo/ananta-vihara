@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { sectionFor, collections } from "@/lib/collections";
 import { permanentRedirect, notFound } from "next/navigation";
@@ -28,6 +27,8 @@ import { ArticleCard } from "@/components/site/ArticleCard";
 import { TrackView } from "@/components/site/TrackView";
 import { TableOfContents } from "@/components/site/TableOfContents";
 import { PageBackdrop } from "@/components/cinematic/PageBackdrop";
+import { ShareBar } from "@/components/site/ShareBar";
+import { Reveal } from "@/components/site/Reveal";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,11 @@ export async function articlePage({ params }: Props, section: string) {
   const headings = markdownHeadings(v.body);
   const showToc = headings.length >= 2;
   const C = dict.cinematic;
+  const B = dict.blog;
+  // FAQs in the language shown: Tamil only when the article's Tamil has been reviewed.
+  const faqs = (Array.isArray(a.faqs) ? a.faqs : [])
+    .map((f) => (v.ta && f.q_ta && f.a_ta ? { q: f.q_ta, a: f.a_ta } : { q: f.q_en, a: f.a_en }))
+    .filter((f) => f.q?.trim() && f.a?.trim());
   const sectionName =
     collections[section as keyof typeof collections]?.[lang] ?? dict.nav.journal;
   const longDate = { day: "numeric", month: "long", year: "numeric" } as const;
@@ -124,13 +130,22 @@ export async function articlePage({ params }: Props, section: string) {
       },
     },
     author: { "@type": "Organization", name: "Ananta Vihara" },
+    ...(a.keywords?.length ? { keywords: a.keywords.join(", ") } : {}),
     ...(a.cover_image_url ? { image: absoluteUrl(a.cover_image_url) } : {}),
+  };
+
+  const faqLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    inLanguage: v.lang,
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
 
   return (
     <>
       <TrackView event="article_view" id={a.id} />
       {!a.is_demo && <JsonLd data={ld} />}
+      {!a.is_demo && faqs.length > 0 && <JsonLd data={faqLd} />}
       <JsonLd
         data={breadcrumbJsonLd(lang, [
           { name: dict.common.home, path: "/" },
@@ -138,19 +153,20 @@ export async function articlePage({ params }: Props, section: string) {
           { name: v.title, path: `/${section}/${slug}` },
         ])}
       />
-      <PageBackdrop src={a.cover_image_url} id={`article-${a.slug}`} tone="dawn" />
 
       {/* Cinematic cover: the article's own photograph (or the journal scene) behind a bold editorial title. */}
       <header className="cine-mast">
         <Container className="relative w-full">
-          <nav aria-label="Breadcrumb" className="cine-in text-xs font-semibold tracking-wide text-ivory/75" style={{ "--d": "0s" } as CSSProperties}>
-            <Link href={localePath(lang, "/")} className="hover:text-ivory">
+          <nav aria-label={B.breadcrumb} className="cine-in cine-mast-crumbs" style={{ "--d": "0s" } as CSSProperties}>
+            <Link href={localePath(lang, "/")} className="hover:text-forest">
               {dict.common.home}
             </Link>
             <span aria-hidden="true"> / </span>
-            <Link href={localePath(lang, "/" + section)} className="hover:text-ivory">
+            <Link href={localePath(lang, "/" + section)} className="hover:text-forest">
               {sectionName}
             </Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page" className="text-charcoal">{v.title.length > 60 ? v.title.slice(0, 57) + "…" : v.title}</span>
           </nav>
           <div className="eyebrow cine-in mt-8 flex flex-wrap items-center gap-3" style={{ "--d": ".06s" } as CSSProperties}>
             {a.category_en && <span>{lang === "ta" && a.category_ta ? a.category_ta : a.category_en}</span>}
@@ -164,21 +180,24 @@ export async function articlePage({ params }: Props, section: string) {
               {v.excerpt}
             </p>
           )}
-          <p className="cine-in mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-ivory/85" style={{ "--d": ".28s" } as CSSProperties}>
-            <time dateTime={published}>{formatDate(published, lang, longDate)}</time>
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold-bright" />
+          <p className="cine-in mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-stone" style={{ "--d": ".28s" } as CSSProperties}>
+            <span>
+              {B.published} <time dateTime={published}>{formatDate(published, lang, longDate)}</time>
+            </span>
+            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold" />
             <span>{t(dict.journal.minutes, { n: a.reading_minutes })}</span>
             {updated > published && (
               <>
-                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold-bright" />
+                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold" />
                 <span>
-                  {lang === "ta" ? "புதுப்பிக்கப்பட்டது" : "Updated"} <time dateTime={updated}>{formatDate(updated, lang, longDate)}</time>
+                  {B.updated} <time dateTime={updated}>{formatDate(updated, lang, longDate)}</time>
                 </span>
               </>
             )}
           </p>
         </Container>
       </header>
+      <PageBackdrop src={a.cover_image_url} id={`article-${a.slug}`} alt={v.alt} caption={v.alt || undefined} />
 
       <PageSheet>
         <Container className="py-14 md:py-20">
@@ -209,16 +228,39 @@ export async function articlePage({ params }: Props, section: string) {
                   </ol>
                 </details>
               )}
-              {a.cover_image_url && (
-                <figure className="mb-12 max-w-[68ch]">
-                  <div className="relative aspect-[16/10] overflow-hidden rounded-lg shadow-soft">
-                    <Image src={a.cover_image_url} alt={v.alt} fill sizes="(min-width:1024px) 720px, 100vw" className="object-cover photo-grade" />
-                  </div>
-                  {v.alt && <figcaption className="mt-3 text-xs text-stone">{v.alt}</figcaption>}
-                </figure>
-              )}
               <div lang={v.lang} className="prose-av">
                 <Markdown source={v.body} />
+              </div>
+
+              {faqs.length > 0 && (
+                <section aria-labelledby="faq" className="mt-16 max-w-[68ch]">
+                  <h2 id="faq" className="type-card scroll-mt-28">{B.faq}</h2>
+                  <div className="mt-6 border-t border-mist">
+                    {faqs.map((f, i) => (
+                      <details key={i} className="group border-b border-mist" open={i === 0}>
+                        <summary lang={v.lang} className="flex list-none items-start justify-between gap-6 py-5 font-display text-[1.3rem] leading-snug font-semibold text-forest [&::-webkit-details-marker]:hidden">
+                          {f.q}
+                          <span aria-hidden="true" className="mt-2 h-3 w-3 shrink-0 rotate-45 border-r border-b border-gold transition-transform duration-500 group-open:-rotate-[135deg]" />
+                        </summary>
+                        <p lang={v.lang} className="pb-6 leading-[1.85] text-charcoal">{f.a}</p>
+                      </details>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <Reveal className="mt-14 max-w-[68ch] border border-mist bg-ash p-7 md:p-8">
+                <p className="eyebrow">{C.stayNearby}</p>
+                <p className="type-card mt-3">{B.stayTitle}</p>
+                <p className="mt-3 text-stone">{B.stayBody}</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link href={localePath(lang, "/book")} className="btn btn-gold">{B.stayCta}</Link>
+                  <Link href={localePath(lang, "/accommodation")} className="btn btn-ghost">{dict.nav.stay}</Link>
+                </div>
+              </Reveal>
+
+              <div className="mt-12 max-w-[68ch] border-t border-mist pt-8">
+                <ShareBar url={absoluteUrl(localePath(lang, `/${section}/${slug}`))} title={v.title} labels={{ share: B.share, copy: B.copyLink, copied: B.copied }} />
               </div>
               {a.sources.length > 0 && (
                 <section className="mt-16 max-w-[68ch] border-t border-mist pt-8">

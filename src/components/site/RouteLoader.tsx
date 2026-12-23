@@ -42,7 +42,7 @@ export function RouteLoader() {
     <div className="av-route-loader" role="status" aria-live="polite">
       <div className="av-loader-mark">
         <span className="av-loader-ring" />
-        <Image src="/images/brand/monogram-gold.png" alt="" width={100} height={127} className="h-12 w-auto" unoptimized />
+        <Image src="/images/brand/monogram-slate.png" alt="" width={100} height={127} className="h-12 w-auto" unoptimized />
       </div>
       <span className="sr-only">Loading · ஏற்றுகிறது</span>
     </div>

@@ -19,6 +19,7 @@ export default defineConfig({
       AUTH_PROVIDER: "dev",
       SESSION_SECRET: randomBytes(32).toString("hex"),
       ANTHROPIC_API_KEY: "",
+      GEMINI_API_KEY: "",
       RAZORPAY_KEY_ID: "",
       RAZORPAY_KEY_SECRET: "",
       RESEND_API_KEY: "",

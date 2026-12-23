@@ -85,25 +85,24 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
       {!temple.is_demo && <JsonLd data={ld} />}
       <JsonLd data={breadcrumbJsonLd(lang, [{ name: dict.common.home, path: "/" }, { name: dict.nav.temples, path: "/temples" }, { name, path: `/temples/${slug}` }])} />
 
-      <PageBackdrop src={temple.cover_image_url} id={`temple-${temple.slug}`} tone="stone" />
       <section className="cine-mast">
         <Container className="relative w-full">
-          <nav aria-label="Breadcrumb" className="cine-in text-xs font-semibold tracking-wide text-ivory/75" style={{ "--d": "0s" } as CSSProperties}>
-            <Link href={localePath(lang, "/")} className="hover:text-ivory">{dict.common.home}</Link>
+          <nav aria-label="Breadcrumb" className="cine-in cine-mast-crumbs" style={{ "--d": "0s" } as CSSProperties}>
+            <Link href={localePath(lang, "/")} className="hover:text-forest">{dict.common.home}</Link>
             <span aria-hidden="true"> / </span>
-            <Link href={localePath(lang, "/temples")} className="hover:text-ivory">{dict.nav.temples}</Link>
+            <Link href={localePath(lang, "/temples")} className="hover:text-forest">{dict.nav.temples}</Link>
           </nav>
           <p className="eyebrow cine-in mt-8" style={{ "--d": ".05s" } as CSSProperties}>{cats[temple.category] ?? temple.category}</p>
           {temple.is_demo && <div className="mt-3"><DemoBadge label={dict.common.demo} /></div>}
           <h1 className="type-page cine-mast-title cine-in mt-4 max-w-5xl" style={{ "--d": ".1s" } as CSSProperties}>{name}</h1>
           {otherName && (
-            <p lang={lang === "ta" ? "en" : "ta"} className="cine-in mt-3 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2.4rem)] leading-snug text-ivory/85" style={{ "--d": ".16s" } as CSSProperties}>
+            <p lang={lang === "ta" ? "en" : "ta"} className="cine-in mt-3 font-display text-[clamp(1.5rem,1.15rem+1.2vw,2.4rem)] leading-snug text-stone" style={{ "--d": ".16s" } as CSSProperties}>
               {otherName}
             </p>
           )}
-          <div className="cine-in mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm font-semibold text-ivory/85" style={{ "--d": ".22s" } as CSSProperties}>
+          <div className="cine-in mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm font-semibold text-stone" style={{ "--d": ".22s" } as CSSProperties}>
             {temple.deity_en && <span>{T.deity}: {pick(temple, "deity", lang)}</span>}
-            <span className="flex items-center gap-2"><MapPin size={14} className="text-gold-bright" aria-hidden />{temple.town}{temple.district ? `, ${temple.district}` : ""}</span>
+            <span className="flex items-center gap-2"><MapPin size={14} className="text-gold-deep" aria-hidden />{temple.town}{temple.district ? `, ${temple.district}` : ""}</span>
             <span>{T.distance}: {dest.distanceLabel}</span>
           </div>
           <div className="cine-in mt-10 flex flex-wrap gap-3" style={{ "--d": ".3s" } as CSSProperties}>
@@ -113,6 +112,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
           </div>
         </Container>
       </section>
+      <PageBackdrop src={temple.cover_image_url} id={`temple-${temple.slug}`} tone="stone" />
 
       <PageSheet>
       <Container className="grid gap-14 py-20 lg:grid-cols-12">

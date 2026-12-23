@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
-import type { SceneKey } from "@/lib/cinematic/scenes";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { useCinema } from "./store";
 
-/** A hairline of gold across the top of the window that fills as the page is read. */
+/** A brass hairline across the top of the window that fills as the page is read. */
 export function ScrollProgressIndicator() {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,16 +37,25 @@ export function ScrollProgressIndicator() {
  * The homepage's chapter rail: one mark per chapter, the current one lit.
  * Plain in-page links, so it works without JavaScript and for keyboards.
  */
-export function ChapterRail({ chapters, label }: { chapters: Array<{ id: string; scene: SceneKey; label: string }>; label: string }) {
-  const pathname = usePathname() ?? "/";
-  const section = useCinema((s) => s.section);
-  const active = section && section.path === pathname ? section.scene : chapters[0]?.scene;
+export function ChapterRail({ chapters, label }: { chapters: Array<{ id: string; label: string }>; label: string }) {
+  const [active, setActive] = useState(chapters[0]?.id);
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    chapters.forEach((c) => {
+      const el = document.getElementById(c.id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [chapters]);
   return (
     <nav className="cine-rail" aria-label={label}>
       <ol>
         {chapters.map((c, i) => (
           <li key={c.id}>
-            <a href={`#${c.id}`} className={cn(active === c.scene && "is-active")} aria-current={active === c.scene ? "true" : undefined}>
+            <a href={`#${c.id}`} className={cn(active === c.id && "is-active")} aria-current={active === c.id ? "true" : undefined}>
               <span className="cine-rail-index">{String(i + 1).padStart(2, "0")}</span>
               <span className="cine-rail-label">{c.label}</span>
             </a>
