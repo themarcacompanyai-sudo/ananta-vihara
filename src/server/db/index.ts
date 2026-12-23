@@ -18,10 +18,25 @@ const DATE_OID = 1082;
 const INT8_OID = 20;
 const NUMERIC_OID = 1700;
 
-async function createPostgres(url: string): Promise<Db> {
+/**
+ * On Vercel, use Supabase's transaction pooler (6543) even if the session
+ * pooler (5432) was configured. Paused serverless instances keep their
+ * connections open, and in session mode each one holds one of the project's
+ * few pooled connections, so a deploy (old and new instances together) runs
+ * out of them and pages fail with "max clients reached in session mode".
+ */
+export function serverlessDatabaseUrl(url: string, onVercel = Boolean(process.env.VERCEL)): string {
+  if (!onVercel || !/\.pooler\.supabase\.com:5432\//.test(url)) return url;
+  console.warn("[db] DATABASE_URL uses the Supabase session pooler (5432); using the transaction pooler (6543) on Vercel.");
+  return url.replace(/\.pooler\.supabase\.com:5432\//, ".pooler.supabase.com:6543/");
+}
+
+async function createPostgres(configured: string): Promise<Db> {
   const { default: postgres } = await import("postgres");
+  const url = serverlessDatabaseUrl(configured);
   const sql = postgres(url, {
-    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    // One connection per serverless instance unless configured otherwise.
+    max: Number(process.env.DATABASE_POOL_MAX ?? (process.env.VERCEL ? 1 : 5)),
     idle_timeout: 20,
     // Supabase transaction pooler (port 6543): no prepared statements, and no pipelining.
     // Pipelined queries on one pooled connection hang or return another query's rows.

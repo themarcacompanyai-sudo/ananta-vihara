@@ -154,3 +154,15 @@ describe("studio helpers", () => {
     expect(() => briefSchema.parse({ category: "x", primaryKeyword: "abc", articleType: "made-up" })).toThrow();
   });
 });
+
+describe("database URL on Vercel", async () => {
+  const { serverlessDatabaseUrl } = await import("@/server/db");
+  const session = "postgresql://postgres.abc:pw@aws-0-eu-central-1.pooler.supabase.com:5432/postgres";
+  it("switches the Supabase session pooler to the transaction pooler", () => {
+    expect(serverlessDatabaseUrl(session, true)).toBe(session.replace(":5432/", ":6543/"));
+  });
+  it("leaves other URLs and local runs alone", () => {
+    expect(serverlessDatabaseUrl(session, false)).toBe(session);
+    expect(serverlessDatabaseUrl("postgresql://u:p@db.abc.supabase.co:5432/postgres", true)).toContain(":5432/");
+  });
+});
