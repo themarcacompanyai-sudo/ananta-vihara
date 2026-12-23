@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Sparkles, LoaderCircle } from "lucide-react";
 import { slugify } from "@/lib/domain/article-workflow";
@@ -67,12 +68,20 @@ export function BlogDraftForm({
           <div className="rounded-xl bg-forest p-5 text-ivory">
             <p className="flex items-center gap-2 font-semibold text-gold-soft">
               <Sparkles size={18} />
-              {provider ?? "AI drafting is offline"}
+              {provider ?? "AI drafts: use the AI Blog Studio"}
             </p>
             <p className="mt-2 text-sm leading-relaxed">
-              {provider
-                ? "Generate English and Tamil copy, search titles, descriptions and related links. Claude receives your topic, category and notes. It does not open your sources."
-                : "Set ANTHROPIC_API_KEY on the server to enable Claude. Manual drafts are available."}
+              {provider ? (
+                "Generate English and Tamil copy, search titles, descriptions and related links. Claude receives your topic, category and notes. It does not open your sources."
+              ) : (
+                <>
+                  AI research and drafting with Google Gemini is in the{" "}
+                  <Link href="/admin/ai-studio" className="font-semibold text-gold-soft underline">
+                    AI Blog Studio
+                  </Link>
+                  . This form is for writing a draft yourself.
+                </>
+              )}
             </p>
           </div>
         )}

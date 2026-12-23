@@ -29,7 +29,8 @@ const schema = z.object({
   /** Google Gemini, for the AI Blog Studio. Server-side only: never prefix with NEXT_PUBLIC_. */
   GEMINI_API_KEY: z.string().optional(),
   /** Any Gemini model id; the alias follows Google's current Flash model. */
-  GEMINI_MODEL: z.string().default("gemini-flash-latest"),
+  GEMINI_MODEL: z.string().trim().default("gemini-flash-latest"),
+  GEMINI_FALLBACK_MODEL: z.string().trim().default("gemini-flash-lite-latest"),
 
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Ananta Vihara <bookings@anantavihara.com>"),
