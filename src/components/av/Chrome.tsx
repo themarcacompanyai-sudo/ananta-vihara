@@ -104,6 +104,7 @@ export function SiteHeader({ locale, contact }: { locale: Locale; contact: Chrom
   const links = [
     { href: localePath(locale, "/accommodation"), label: c.nav.rooms },
     { href: localePath(locale, "/temples"), label: c.nav.temples },
+    { href: localePath(locale, "/journey-planner"), label: c.nav.planner },
     { href: localePath(locale, "/festivals"), label: c.nav.festivals },
     { href: localePath(locale, "/journal"), label: c.nav.journal },
     { href: localePath(locale, "/destinations"), label: c.nav.nearby },

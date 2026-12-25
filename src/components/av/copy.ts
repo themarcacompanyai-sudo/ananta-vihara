@@ -10,7 +10,7 @@ const en = {
     "Book on WhatsApp: {whatsapp}",
     "Check-in {checkIn} · Check-out {checkOut} · Free covered parking",
   ],
-  nav: { rooms: "Rooms", temples: "Temple guide", festivals: "Festivals", journal: "Journal", nearby: "Nearby", faq: "FAQ", contact: "Contact", book: "Book Now", openMenu: "Open menu", closeMenu: "Close menu", whatsapp: "Chat on WhatsApp", home: "Ananta Vihara home", language: "தமிழ்", languageLabel: "Switch to Tamil", account: "My bookings" },
+  nav: { rooms: "Rooms", temples: "Temple guide", planner: "Journey planner", festivals: "Festivals", journal: "Journal", nearby: "Nearby", faq: "FAQ", contact: "Contact", book: "Book Now", openMenu: "Open menu", closeMenu: "Close menu", whatsapp: "Chat on WhatsApp", home: "Ananta Vihara home", language: "தமிழ்", languageLabel: "Switch to Tamil", account: "My bookings" },
   hero: {
     h1: "Ananta Vihara: private villa homestay near Vaithamanidhi Perumal Temple, Thirukolur",
     ring: "THIRUKOLUR ✦ TEMPLE STAY ✦",
@@ -253,7 +253,7 @@ const ta: AvCopy = {
     "வாட்ஸ்அப்பில் பதிவு செய்ய: {whatsapp}",
     "செக்-இன் {checkIn} · செக்-அவுட் {checkOut} · இலவச மூடிய வாகன நிறுத்தம்",
   ],
-  nav: { rooms: "அறைகள்", temples: "கோயில் வழிகாட்டி", festivals: "திருவிழாக்கள்", journal: "பயண இதழ்", nearby: "அருகில்", faq: "கேள்விகள்", contact: "தொடர்பு", book: "இப்போதே பதிவு", openMenu: "மெனுவைத் திற", closeMenu: "மெனுவை மூடு", whatsapp: "வாட்ஸ்அப்பில் பேசுங்கள்", home: "அனந்த விஹாரா முகப்பு", language: "English", languageLabel: "Switch to English", account: "என் முன்பதிவுகள்" },
+  nav: { rooms: "அறைகள்", temples: "கோயில் வழிகாட்டி", planner: "பயணத் திட்டம்", festivals: "திருவிழாக்கள்", journal: "பயண இதழ்", nearby: "அருகில்", faq: "கேள்விகள்", contact: "தொடர்பு", book: "இப்போதே பதிவு", openMenu: "மெனுவைத் திற", closeMenu: "மெனுவை மூடு", whatsapp: "வாட்ஸ்அப்பில் பேசுங்கள்", home: "அனந்த விஹாரா முகப்பு", language: "English", languageLabel: "Switch to English", account: "என் முன்பதிவுகள்" },
   hero: {
     h1: "அனந்த விஹாரா: திருக்கோளூர் வைத்தமாநிதி பெருமாள் கோயில் அருகே தனி வில்லா தங்குமிடம்",
     ring: "THIRUKOLUR ✦ TEMPLE STAY ✦",

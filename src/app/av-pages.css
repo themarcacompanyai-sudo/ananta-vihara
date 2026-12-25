@@ -128,3 +128,18 @@ a.tile{text-decoration:none}
 }
 main section,.sec{overflow-wrap:break-word}
 html, body { overflow-x: clip; }
+/* Header with 8 links + language: tighten on laptop widths so nothing collides. */
+@media (min-width:1140px) and (max-width:1439px){
+  .nav a{padding:.5rem .5rem;font-size:.9375rem}
+  .header__phone{display:none}
+}
+@media (min-width:1140px) and (max-width:1279px){ :lang(ta) .nav a{padding:.5rem .4rem;font-size:.8125rem} }
+.nav a{white-space:nowrap}
+/* Tamil labels are longer: use the menu button until they all fit on one line. */
+@media (max-width:1499px){
+  :lang(ta) .nav, :lang(ta) .header__phone{display:none}
+  :lang(ta) .burger{display:grid}
+  :lang(ta) .menu-open .nav{display:flex;position:absolute;top:100%;left:0;right:0;flex-direction:column;padding:1rem;background:rgb(var(--av-navy));border-top:1px solid rgba(255,255,255,.1);box-shadow:0 30px 40px -20px rgba(0,0,0,.5)}
+  :lang(ta) .menu-open .nav a{font-size:1.125rem;padding:.75rem 1rem}
+}
+@media (min-width:1500px){ :lang(ta) .header__phone{display:none} :lang(ta) .nav a{padding:.5rem .5rem;font-size:.875rem} }
