@@ -1,5 +1,9 @@
-import { env } from "../env";
+import { env, integrations } from "../env";
+import { q } from "../db";
 import { escapeHtml, sendEmail, sendWhatsAppTemplate } from "../notify";
+import { logActivity } from "./activity";
+import { reportAdBookings } from "./ads";
+import { balanceOf, deliver, templateVars } from "./guest-messages";
 import { getBookingDetails, signedBookingToken } from "./bookings";
 import { ensureInvoice, renderInvoicePdf } from "./invoices";
 import { getSettings } from "./settings";
@@ -54,21 +58,41 @@ export async function onBookingConfirmed(bookingId: string): Promise<void> {
   </div>
 </div>`;
       const text = [`Your stay at Ananta Vihara is confirmed.`, ...rows.map(([k, v]) => `${k}: ${v}`), `Manage your booking: ${link}`].join("\n");
-      await sendEmail(
+      const sent = await sendEmail(
         "booking_confirmed",
         { to: b.guest_email, subject: `Booking confirmed — ${b.reference}`, html, text, attachments: [{ filename: `${invoice.number}.pdf`, content: Buffer.from(pdf) }] },
         b.id,
       );
+      await logActivity(null, b.id, { channel: "email", kind: "confirmation", body: `Booking confirmation · ${b.guest_email}`, status: sent === "not_configured" ? "not_connected" : sent });
     }
-    if (b.guest_phone && s.features.whatsapp_notifications) {
-      await sendWhatsAppTemplate(
+    if (b.guest_phone) {
+      const auto = s.features.whatsapp_notifications && integrations.whatsapp();
+      const sent = !auto ? "ready" : await sendWhatsAppTemplate(
         b.guest_phone,
         env().WHATSAPP_TEMPLATE_BOOKING_CONFIRMED,
         [b.guest_name, b.reference, formatDate(b.check_in), formatDate(b.check_out)],
         b.id,
       );
+      await logActivity(null, b.id, {
+        channel: "whatsapp", kind: "confirmation", body: auto ? "Booking confirmation" : "Booking confirmation · send it with the button", status: sent === "not_configured" ? "ready" : sent,
+        message: `Vanakkam ${b.guest_name.split(" ")[0]}! Your stay at Ananta Vihara is confirmed. ${b.reference} · ${b.room_name_en} · ${formatDate(b.check_in)} to ${formatDate(b.check_out)}. Paid ${formatINR(b.amount_paid_paise)}, balance ${formatINR(balance)}. Manage your booking: ${link}`,
+      });
     }
   } catch (e) {
     console.error("[post-booking] side effects failed", bookingId, e);
+  }
+  // Tells Google or Meta about a booking that came from their ad, when the owner switched that on.
+  await reportAdBookings().catch((e: unknown) => console.error("[post-booking] ad report failed", e instanceof Error ? e.message : e));
+}
+
+/** After a later payment: once nothing is owed, thank the guest. Never throws. */
+export async function onPaymentRecorded(bookingId: string): Promise<void> {
+  try {
+    const [b, s] = await Promise.all([getBookingDetails(bookingId), getSettings()]);
+    if (!b || balanceOf(b) > 0 || !s.automations.thanks.on) return;
+    const [last] = await q<{ amount_paise: number }>(`select amount_paise from payments where booking_id = $1 and captured_at is not null order by captured_at desc limit 1`, [bookingId]);
+    await deliver(b, "thanks", "Payment thank-you", s.automations.thanks.text, templateVars(b, s, { amount: formatINR(last?.amount_paise ?? b.amount_paid_paise) }), { whatsapp: true, email: true, subject: "Payment received — thank you" });
+  } catch (e) {
+    console.error("[post-booking] thank-you failed", bookingId, e);
   }
 }

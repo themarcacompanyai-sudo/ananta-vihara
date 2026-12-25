@@ -618,7 +618,7 @@ export function CinematicMediaStudio({
       </Card>
 
       {/* Publish bar */}
-      <div className="sticky bottom-0 z-20 -mx-5 border-t border-mist bg-white/95 px-5 py-3 shadow-[0_-8px_24px_rgb(0_0_0_/_0.06)] backdrop-blur md:-mx-8 md:px-8">
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-mist bg-white/95 px-4 sm:-mx-5 sm:px-5 py-3 shadow-[0_-8px_24px_rgb(0_0_0_/_0.06)] backdrop-blur md:-mx-8 md:px-8">
         {issues.length > 0 && (
           <details className="mb-2 text-sm">
             <summary className="cursor-pointer font-semibold text-red-700">

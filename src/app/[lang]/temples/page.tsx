@@ -27,8 +27,8 @@ export default async function TemplesPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const { dict, settings } = await siteContext(lang);
   const temples = await listPublicTemples();
-  const c = avCopy(lang);
-  const guide = buildGuide(temples, lang);
+  const c = avCopy(lang, settings.site_copy);
+  const guide = buildGuide(temples, lang, c.guide);
   const initial = typeof sp.circuit === "string" ? (CIRCUIT_PARAM[sp.circuit] ?? (sp.circuit === "other" || sp.circuit === "murugan" ? "other" : undefined)) : undefined;
   const whatsapp = settings.contact.whatsapp || settings.contact.phones[0] || "";
   const T = dict.temples;

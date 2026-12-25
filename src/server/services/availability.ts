@@ -40,6 +40,7 @@ export async function expireStaleHolds(tx: Queryable): Promise<number> {
         where booking_id = any($1::uuid[]) and active`,
       [ids],
     );
+    await tx.query(`update payment_links set status = 'expired' where booking_id = any($1::uuid[]) and status = 'open'`, [ids]);
     await tx.query(
       `insert into booking_status_history (booking_id, from_status, to_status, note)
        select unnest($1::uuid[]), 'pending_payment', 'expired', 'Payment hold expired'`,

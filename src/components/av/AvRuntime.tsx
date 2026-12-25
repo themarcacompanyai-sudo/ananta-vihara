@@ -8,8 +8,10 @@ export const AV_BOOK = "av:book";
 /** Opens the photo viewer: { set: room slug or "gallery", start }. */
 export const AV_GALLERY = "av:gallery";
 
-export function openBooking(room = "") {
-  window.dispatchEvent(new CustomEvent(AV_BOOK, { detail: { room } }));
+export interface BookStart { room?: string; checkIn?: string; checkOut?: string; guests?: number; planId?: string }
+
+export function openBooking(start: BookStart = {}) {
+  window.dispatchEvent(new CustomEvent(AV_BOOK, { detail: start }));
 }
 
 /**

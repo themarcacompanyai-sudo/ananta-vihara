@@ -9,10 +9,13 @@ import type { Quote } from "@/lib/domain/pricing";
 import { track } from "@/components/site/PageViewTracker";
 import { CheckoutError, startCheckout } from "@/components/booking/checkout";
 import { Icon } from "./Icons";
-import { AV_BOOK } from "./AvRuntime";
-import { avCopy, fill, waLink } from "./copy";
+import { AV_BOOK, type BookStart } from "./AvRuntime";
+import { fill, waLink } from "./copy";
+import { savedAdClick } from "@/components/site/ad-click";
+import { useCopy } from "./CopyProvider";
 
 export interface BookRoom {
+  id: string;
   slug: string;
   name: string;
   flag: string;
@@ -47,6 +50,7 @@ export function BookingModal({
   whatsapp,
   policyHref,
   paymentsReady,
+  requests,
 }: {
   locale: Locale;
   rooms: BookRoom[];
@@ -54,8 +58,10 @@ export function BookingModal({
   whatsapp: string;
   policyHref: string;
   paymentsReady: boolean;
+  /** Whether guests may send a request instead of paying the advance. */
+  requests: boolean;
 }) {
-  const c = avCopy(locale).bk;
+  const c = useCopy(locale).bk;
   const router = useRouter();
   const ta = locale === "ta";
   const dateFmt = (d: Date) => d.toLocaleDateString(ta ? "ta-IN" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -76,7 +82,8 @@ export function BookingModal({
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ reference: string; manage: string; payable: boolean } | null>(null);
+  const [done, setDone] = useState<{ reference: string; manage: string; payable: boolean; minutes: number } | null>(null);
+  const planId = useRef<string | undefined>(undefined);
   const [shake, setShake] = useState(0);
   const lastFocus = useRef<HTMLElement | null>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -95,13 +102,17 @@ export function BookingModal({
   // Open from any [data-book] button or openBooking().
   useEffect(() => {
     const onBook = (e: Event) => {
-      const wanted = (e as CustomEvent<{ room?: string }>).detail?.room ?? "";
+      const start = (e as CustomEvent<BookStart>).detail ?? {};
+      const wanted = start.room ?? "";
+      planId.current = start.planId;
       const match = rooms.find((r) => r.slug === wanted);
       lastFocus.current = document.activeElement as HTMLElement | null;
       setGeneric(!match);
       if (match) setSlug(match.slug);
-      setCin((d) => d ?? addDays(new Date(new Date().setHours(0, 0, 0, 0)), 1));
-      setCout((d) => d ?? addDays(new Date(new Date().setHours(0, 0, 0, 0)), 2));
+      track("booking_started", { locale, id: match?.id });
+      if (start.guests) setGuests(start.guests);
+      setCin((d) => (start.checkIn ? parse(start.checkIn) : (d ?? addDays(new Date(new Date().setHours(0, 0, 0, 0)), 1))));
+      setCout((d) => (start.checkOut ? parse(start.checkOut) : (d ?? addDays(new Date(new Date().setHours(0, 0, 0, 0)), 2))));
       setStep(0);
       setDone(null);
       setError(null);
@@ -109,7 +120,7 @@ export function BookingModal({
     };
     window.addEventListener(AV_BOOK, onBook);
     return () => window.removeEventListener(AV_BOOK, onBook);
-  }, [rooms]);
+  }, [rooms, locale]);
 
   useEffect(() => {
     if (!open) return;
@@ -173,7 +184,7 @@ export function BookingModal({
     return !first;
   };
 
-  async function confirm() {
+  async function confirm(intent: "pay" | "request" = "pay") {
     if (!room || !cin || !cout) return;
     if (!accept) {
       setError(c.accept);
@@ -195,6 +206,9 @@ export function BookingModal({
           guest: { fullName: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(), preferredLanguage: locale },
           specialRequests: [form.eta ? `${c.rows.arrival}: ${eta}` : "", form.req.trim()].filter(Boolean).join("\n"),
           acceptPolicies: true,
+          intent,
+          planId: planId.current,
+          ad: savedAdClick(),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -202,12 +216,14 @@ export function BookingModal({
         const issues = json?.error?.details?.issues as { message: string }[] | undefined;
         throw new Error(issues?.[0]?.message ?? json?.error?.message ?? c.error);
       }
-      const d = json.data as { reference: string; token: string; status: string; amountDueNowPaise: number };
+      const d = json.data as { reference: string; token: string; status: string; amountDueNowPaise: number; holdMinutes: number };
       track("reservation");
+      const payable = paymentsReady && d.status === "pending_payment" && d.amountDueNowPaise > 0;
       setDone({
         reference: d.reference,
         manage: `${localePath(locale, `/booking/${d.reference}`)}?token=${encodeURIComponent(d.token)}`,
-        payable: paymentsReady && d.status === "pending_payment" && d.amountDueNowPaise > 0,
+        payable,
+        minutes: d.holdMinutes,
       });
       sessionStorage.setItem(`av-bk-${d.reference}`, d.token);
     } catch (e) {
@@ -246,7 +262,7 @@ export function BookingModal({
   const labels = [
     [c.cancel, c.toDetails],
     [c.back, c.toReview],
-    [c.back, busy ? c.sending : c.confirm],
+    [c.back, busy ? c.sending : paymentsReady ? c.payConfirm : c.confirm],
   ];
   const field = (k: "name" | "phone" | "email") => ({
     value: form[k],
@@ -434,7 +450,7 @@ export function BookingModal({
                 ...(form.eta ? [[c.rows.arrival, c.etas[form.eta]]] : []),
                 ...(form.req.trim() ? [[c.rows.requests, form.req.trim()]] : []),
               ].map(([a, b]) => (
-                <div className="bk__row" key={a}>
+                <div className="bk__row" key={`${a}${b}`}>
                   <span>{a}</span>
                   <b>{b}</b>
                 </div>
@@ -492,10 +508,10 @@ export function BookingModal({
             <span className="bk__tick">
               <Icon id="i-check" />
             </span>
-            <h3>{c.doneTitle}</h3>
+            <h3>{done?.payable ? c.heldTitle : c.doneTitle}</h3>
             {done && (
               <>
-                <p>{fill(c.doneText, { ref: done.reference })}</p>
+                <p>{done.payable ? fill(c.heldText, { ref: done.reference, n: done.minutes }) : fill(c.doneText, { ref: done.reference })}</p>
                 <div className="bk__done-ctas">
                   {done.payable && (
                     <button className="btn btn--saffron" type="button" disabled={busy} onClick={() => void pay()}>
@@ -523,6 +539,11 @@ export function BookingModal({
           <button className="btn btn--line" type="button" onClick={() => (step === 0 ? close() : goStep(step - 1, true))}>
             {labels[step][0]}
           </button>
+          {step === 2 && paymentsReady && requests && (
+            <button className="btn btn--line" type="button" disabled={busy} onClick={() => void confirm("request")}>
+              {c.requestOnly}
+            </button>
+          )}
           <button className="btn btn--saffron" type="button" disabled={busy || (step === 0 && avail.state === "loading")} onClick={next}>
             {labels[step][1]} {step < 2 && <Icon id="i-arrow" />}
           </button>

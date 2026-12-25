@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "../globals.css";
 import "../admin.css";
+import "../avx.css";
 import { fontVariables } from "../fonts";
 
 export const metadata: Metadata = {

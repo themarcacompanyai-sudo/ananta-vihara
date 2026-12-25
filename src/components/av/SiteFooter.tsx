@@ -10,7 +10,7 @@ const GOOGLE_PROFILE = (placeId: string | null | undefined) =>
   placeId ? `https://www.google.com/maps/place/?q=place_id:${placeId}` : "https://maps.google.com/?q=Ananta+Vihara+Thirukolur";
 
 export function SiteFooter({ locale, settings }: { locale: Locale; settings: Settings }) {
-  const c = avCopy(locale).footer;
+  const c = avCopy(locale, settings.site_copy).footer;
   const p = (path: string) => localePath(locale, path);
   const contact = settings.contact;
   const phone = contact.phones[1] ?? contact.phones[0] ?? "";

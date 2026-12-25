@@ -1,0 +1,75 @@
+import "server-only";
+import { env, integrations } from "../env";
+import { escapeHtml, sendEmail, sendWhatsAppTemplate } from "../notify";
+import { fillTemplate } from "@/lib/domain/desk";
+import { formatINR } from "@/lib/money";
+import { logActivity, type ActivityStatus } from "./activity";
+import { signedBookingToken, type BookingDetails } from "./bookings";
+import type { Settings } from "./settings";
+
+/** The guest's own page for paying and sending ID. The key is a signature, so it can't be guessed. */
+export function payUrl(b: { id: string; reference: string }): string {
+  return `${env().APP_URL}/pay/${encodeURIComponent(b.reference)}?k=${encodeURIComponent(signedBookingToken(b.id))}`;
+}
+
+export const balanceOf = (b: { total_paise: number; amount_paid_paise: number; amount_refunded_paise: number }) =>
+  Math.max(0, b.total_paise - (b.amount_paid_paise - b.amount_refunded_paise));
+
+export function templateVars(b: BookingDetails, s: Settings, extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    name: b.guest_name.split(" ")[0],
+    room: b.room_name_en,
+    balance: formatINR(balanceOf(b)),
+    amount: formatINR(b.amount_paid_paise),
+    link: payUrl(b),
+    phone: s.contact.phones[0] ?? "",
+    ssid: s.automations.wifi.ssid,
+    pass: s.automations.wifi.pass,
+    review_link: s.automations.checkout.review_link,
+    ...extra,
+  };
+}
+
+/** Approved WhatsApp template for a kind of message, if one is set in WHATSAPP_TEMPLATES. */
+function whatsappTemplate(kind: string): string | null {
+  try {
+    const map = JSON.parse(env().WHATSAPP_TEMPLATES || "{}") as Record<string, unknown>;
+    return typeof map[kind] === "string" && map[kind] ? (map[kind] as string) : null;
+  } catch {
+    return null;
+  }
+}
+
+const RESULT: Record<"sent" | "failed" | "not_configured", ActivityStatus> = { sent: "sent", failed: "failed", not_configured: "not_connected" };
+
+/**
+ * Sends a message on the chosen channels and records what really happened.
+ * A WhatsApp message we can't send automatically is kept as "ready", so staff can send it with one tap.
+ */
+export async function deliver(
+  b: BookingDetails,
+  kind: string,
+  title: string,
+  template: string,
+  vars: Record<string, string>,
+  channels: { whatsapp?: boolean; email?: boolean; subject?: string },
+): Promise<void> {
+  const text = fillTemplate(template, vars);
+  if (channels.whatsapp && b.guest_phone) {
+    const name = whatsappTemplate(kind);
+    if (integrations.whatsapp() && name) {
+      // The approved template must use its variables in the order they appear in our text.
+      const params = [...template.matchAll(/\{(\w+)\}/g)].map((m) => vars[m[1]] || "-");
+      const phone = b.guest_phone.replace(/\D/g, "");
+      const r = await sendWhatsAppTemplate(phone.length === 10 ? `91${phone}` : phone, name, params, b.id, b.guest_language === "ta" ? "ta" : "en");
+      await logActivity(null, b.id, { channel: "whatsapp", kind, body: title, status: RESULT[r], message: text });
+    } else {
+      await logActivity(null, b.id, { channel: "whatsapp", kind, body: `${title} · send it with the button`, status: "ready", message: text });
+    }
+  }
+  if (channels.email && b.guest_email) {
+    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7;color:#1e293d;max-width:560px;margin:auto;padding:24px">${escapeHtml(text).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}<p style="color:#64748b;font-size:13px;margin-top:28px">Ananta Vihara, Thirukolur</p></div>`;
+    const r = await sendEmail(kind, { to: b.guest_email, subject: channels.subject ?? "Your stay at Ananta Vihara", html, text }, b.id);
+    await logActivity(null, b.id, { channel: "email", kind, body: `${title} · ${b.guest_email}`, status: RESULT[r], message: text });
+  }
+}

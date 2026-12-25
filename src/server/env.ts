@@ -38,11 +38,30 @@ const schema = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
   WHATSAPP_TEMPLATE_BOOKING_CONFIRMED: z.string().default("booking_confirmed"),
+  /** JSON: message kind -> approved template name, e.g. {"welcome":"guest_welcome"}. Kinds without one are sent by hand. */
+  WHATSAPP_TEMPLATES: z.string().optional(),
 
   MAPS_PROVIDER: z.enum(["none", "google", "mapbox"]).default("none"),
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   MAPBOX_ACCESS_TOKEN: z.string().optional(),
 
+  // Meta Ads: spend and campaigns (System User token with ads_read), and Instant Form leads (webhook).
+  META_AD_ACCOUNT_ID: z.string().trim().optional(),
+  META_ACCESS_TOKEN: z.string().trim().optional(),
+  META_APP_SECRET: z.string().trim().optional(),
+  META_WEBHOOK_VERIFY_TOKEN: z.string().trim().optional(),
+  META_PIXEL_ID: z.string().trim().optional(),
+  // Google Ads: spend and search terms (Google Ads API), and lead forms (webhook key).
+  GOOGLE_ADS_DEVELOPER_TOKEN: z.string().trim().optional(),
+  GOOGLE_ADS_CUSTOMER_ID: z.string().trim().optional(),
+  GOOGLE_ADS_LOGIN_CUSTOMER_ID: z.string().trim().optional(),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().trim().optional(),
+  GOOGLE_OAUTH_REFRESH_TOKEN: z.string().trim().optional(),
+  GOOGLE_LEADS_WEBHOOK_KEY: z.string().trim().optional(),
+  GOOGLE_ADS_CONVERSION_ACTION_ID: z.string().trim().optional(),
+  // Search Console: real queries and rankings. The property, e.g. sc-domain:anantavihara.com
+  SEARCH_CONSOLE_SITE: z.string().trim().optional(),
   CRON_SECRET: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
 });
@@ -77,6 +96,14 @@ export const integrations = {
     (env().MAPS_PROVIDER === "google" && Boolean(env().GOOGLE_MAPS_SERVER_KEY)) ||
     (env().MAPS_PROVIDER === "mapbox" && Boolean(env().MAPBOX_ACCESS_TOKEN)),
   supabaseAuth: () => Boolean(env().NEXT_PUBLIC_SUPABASE_URL && env().NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  metaAds: () => Boolean(env().META_AD_ACCOUNT_ID && env().META_ACCESS_TOKEN),
+  metaLeads: () => Boolean(env().META_ACCESS_TOKEN && env().META_APP_SECRET && env().META_WEBHOOK_VERIFY_TOKEN),
+  googleOauth: (): boolean => Boolean(env().GOOGLE_OAUTH_CLIENT_ID && env().GOOGLE_OAUTH_CLIENT_SECRET && env().GOOGLE_OAUTH_REFRESH_TOKEN),
+  googleAds: (): boolean => Boolean(env().GOOGLE_ADS_DEVELOPER_TOKEN && env().GOOGLE_ADS_CUSTOMER_ID) && integrations.googleOauth(),
+  googleLeads: () => Boolean(env().GOOGLE_LEADS_WEBHOOK_KEY),
+  metaReports: () => Boolean(env().META_PIXEL_ID && env().META_ACCESS_TOKEN),
+  googleReports: (): boolean => Boolean(env().GOOGLE_ADS_CONVERSION_ACTION_ID && env().GOOGLE_ADS_CUSTOMER_ID) && integrations.googleOauth(),
+  searchConsole: (): boolean => Boolean(env().SEARCH_CONSOLE_SITE) && integrations.googleOauth(),
   storage: () => Boolean(env().NEXT_PUBLIC_SUPABASE_URL && env().SUPABASE_SERVICE_ROLE_KEY),
 };
 

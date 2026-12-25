@@ -2,6 +2,7 @@
  * Validated editing of site_settings. Each key has its own schema so a typo can never
  * break the booking engine (e.g. an advance percentage of 300).
  */
+import { questionSchema } from "@/lib/domain/trip";
 import { z } from "zod";
 import { q, q1 } from "../db";
 import { AppError, notFound } from "../errors";
@@ -11,6 +12,7 @@ import type { SettingKey } from "./settings";
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (24-hour)");
 const url = z.union([z.literal(""), z.string().trim().url().refine((u) => u.startsWith("https://"), "Use an https link")]);
 const phone = z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number");
+const message = z.string().trim().min(5, "Write a message").max(1000);
 const lines = z.array(z.string().trim().min(1).max(300)).max(30);
 
 export const SETTING_SCHEMAS = {
@@ -62,10 +64,11 @@ export const SETTING_SCHEMAS = {
     .object({
       enabled: z.boolean(),
       percent: z.number().min(0).max(28),
+      slabs: z.boolean().default(false),
       label: z.string().trim().min(2).max(20),
       gstin: z.preprocess((v) => (v === "" ? null : v), z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "Not a valid GSTIN").nullable()),
     })
-    .refine((t) => !t.enabled || (t.percent > 0 && t.gstin), { message: "Tax needs a rate and a GSTIN before it can be enabled", path: ["enabled"] }),
+    .refine((t) => !t.enabled || ((t.slabs || t.percent > 0) && t.gstin), { message: "Tax needs a rate and a GSTIN before it can be enabled", path: ["enabled"] }),
   cancellation: z.object({
     free_cancellation_hours: z.number().int().min(0).max(720),
     refund_percent_within_window: z.number().int().min(0).max(100),
@@ -85,6 +88,36 @@ export const SETTING_SCHEMAS = {
     legal_name: z.string().trim().min(2).max(120),
     footer_note: z.string().trim().max(300),
   }),
+  desk: z.object({
+    booking_mode: z.enum(["both", "pay"]),
+    hold_hours: z.number().int().min(1).max(48),
+    id_delete_days: z.number().int().min(1).max(365),
+    id_delete_days_imported: z.number().int().min(1).max(730),
+  }),
+  automations: z
+    .object({
+      welcome: z.object({ on: z.boolean(), whatsapp: z.boolean(), email: z.boolean(), text: message }),
+      wifi: z.object({ on: z.boolean(), ssid: z.string().trim().max(64), pass: z.string().trim().max(64), text: message }),
+      balance: z.object({ on: z.boolean(), text: message }),
+      reminders: z.object({ on: z.boolean(), evening_before: z.boolean(), morning: z.boolean(), after: z.enum(["staff", "daily"]), text: message }),
+      thanks: z.object({ on: z.boolean(), text: message }),
+      checkout: z.object({ on: z.boolean(), review_link: url, text: message }),
+    })
+    .refine((a) => !a.wifi.on || a.wifi.ssid, { message: "Add the Wi-Fi name before switching this on", path: ["wifi", "ssid"] })
+    .refine((a) => !a.checkout.on || a.checkout.review_link, { message: "Add your Google review link before switching this on", path: ["checkout", "review_link"] }),
+  seo_engine: z.object({
+    cadence: z.enum(["daily", "3_per_week", "2_per_week", "weekly"]),
+    fact_check: z.boolean(),
+    checks: z.partialRecord(z.enum(["gbp", "sitemap", "cwv", "reviews", "bing"]), z.enum(["ok", "mid", "no"])).optional(),
+  }),
+  planner_setup: z.object({
+    sources: z.object({ inputs: z.boolean(), db: z.boolean(), web: z.boolean() }),
+    style: z.enum(["timeline", "table", "cards", "route"]),
+    contacts: z.enum(["after", "always"]),
+    questions: z.array(questionSchema).min(1).max(40).optional(),
+  }),
+  ads: z.object({ capi: z.boolean(), offline: z.boolean() }),
+  site_copy: z.object({ en: z.record(z.string(), z.string()).optional(), ta: z.record(z.string(), z.string()).optional() }),
 } satisfies Record<SettingKey, z.ZodType>;
 
 export async function listSettingRows() {

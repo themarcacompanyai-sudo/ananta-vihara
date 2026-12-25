@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { localePath } from "@/lib/i18n";
 import { Icon } from "./Icons";
-import { avCopy, fill, waLink } from "./copy";
+import { fill, waLink } from "./copy";
+import { useCopy } from "./CopyProvider";
 
 export interface ChromeContact {
   whatsapp: string;
@@ -31,7 +32,7 @@ function useReducedMotion() {
 }
 
 export function Announce({ locale, contact }: { locale: Locale; contact: ChromeContact }) {
-  const c = avCopy(locale);
+  const c = useCopy(locale);
   const reduced = useReducedMotion();
   const [active, setActive] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
@@ -67,7 +68,7 @@ export function Announce({ locale, contact }: { locale: Locale; contact: ChromeC
 }
 
 export function SiteHeader({ locale, contact }: { locale: Locale; contact: ChromeContact }) {
-  const c = avCopy(locale);
+  const c = useCopy(locale);
   const pathname = usePathname() ?? `/${locale}`;
   const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
@@ -151,7 +152,7 @@ export function SiteHeader({ locale, contact }: { locale: Locale; contact: Chrom
 }
 
 export function MobileBar({ locale, contact }: { locale: Locale; contact: ChromeContact }) {
-  const c = avCopy(locale);
+  const c = useCopy(locale);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onScroll = () => ref.current?.classList.toggle("is-visible", scrollY > 600);

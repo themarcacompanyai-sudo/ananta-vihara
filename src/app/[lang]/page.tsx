@@ -51,7 +51,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     listPublishedArticles({ limit: 6 }),
     listUpcomingFestivals(8),
   ]);
-  const c = avCopy(locale);
+  const c = avCopy(locale, settings.site_copy);
   const p = (path: string) => localePath(locale, path);
   const contact = settings.contact;
   const whatsapp = contact.whatsapp || contact.phones[0] || "";
@@ -78,7 +78,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     cta: heroTargets[i],
   }));
 
-  const guide = buildGuide(temples, locale);
+  const guide = buildGuide(temples, locale, c.guide);
   const mapTemples = (guide.find((g) => g.key === "nava_tirupati")?.items ?? []).map((t, i) => ({
     ...t,
     number: i + 1,
@@ -88,8 +88,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const homeTimes = home ? templeTimes(home) : { am: null, pm: null };
 
   const payment = settings.payment;
+  // The first answer follows the payment settings unless someone has rewritten it.
   const advanceAnswer =
-    payment.mode === "online_advance" && payment.advance_percent > 0
+    settings.site_copy[locale]?.["faq.items.0.1"]
+      ? c.faq.items[0][1]
+      : payment.mode === "online_advance" && payment.advance_percent > 0
       ? c.faq.items[0][1].replace("30%", `${payment.advance_percent}%`)
       : payment.mode === "pay_at_property" || payment.mode === "manual"
         ? ta
@@ -466,6 +469,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       )}
 
       {/* FAQ */}
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", inLanguage: locale, mainEntity: faqs.map(([question, answer]) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })) }} />
       <section className="section" id="faq">
         <div className="wrap faq">
           <div className="faq__side">

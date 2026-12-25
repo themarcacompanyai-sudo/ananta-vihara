@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { adSource, type AdClick } from "@/lib/domain/ads";
 import { db, isExclusionViolation, isUniqueViolation, q, q1, type Queryable } from "../db";
 import { AppError, conflict, notFound } from "../errors";
 import { bookingReference, hmacSha256Hex, randomToken, safeEqual, sha256 } from "../crypto";
@@ -6,10 +7,13 @@ import { sessionSecret } from "../env";
 import { istInstant, isIsoDate, todayIST } from "@/lib/dates";
 import { PricingError, cancellationRefund, quote, type PaymentMode, type Quote } from "@/lib/domain/pricing";
 import { canTransition, derivePaymentStatus, releasesInventory, type BookingStatus } from "@/lib/domain/booking-status";
+import { MANUAL_METHODS, phoneKey, type AdvanceMode, type BookingSource, type ManualMethod } from "@/lib/domain/desk";
 import { cancellationTerms, getSettings, pricingSettings, type Settings } from "./settings";
 import { ratesFor } from "./rooms";
 import { assertStayWindow, expireStaleHolds } from "./availability";
 import { audit, SYSTEM_ACTOR, type AuditActor } from "./audit";
+import { cancelScheduled, logActivity } from "./activity";
+import { formatINR } from "@/lib/money";
 
 export const guestSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -67,6 +71,10 @@ export interface BookingRow {
   access_token_hash: string | null;
   created_at: Date;
   is_demo: boolean;
+  purpose: string;
+  advance_mode: AdvanceMode;
+  advance_value: number;
+  internal_note: string;
 }
 
 export interface CreatedBooking {
@@ -84,19 +92,25 @@ interface AllocateArgs {
   additionalGuests: { fullName: string; ageGroup: "adult" | "child" }[];
   specialRequests: string;
   couponCode?: string;
-  source: "website" | "admin" | "walk_in" | "phone" | "whatsapp";
+  source: BookingSource;
   paymentMode: PaymentMode;
   initialStatus: "pending_payment" | "requested" | "confirmed";
   holdMinutes: number | null;
   policiesAccepted: boolean;
   actor: AuditActor;
   allowUnpublished?: boolean;
+  /** False for a staff enquiry: the dates stay open until the guest pays. */
+  holdInventory?: boolean;
+  guestId?: string;
+  adClick?: AdClick;
+  purpose?: string;
+  advance?: { mode: AdvanceMode; value: number };
   now: Date;
 }
 
 const MAX_ALLOCATION_ATTEMPTS = 3;
 
-async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
+export async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
   const settings = await getSettings();
   assertStayWindow(settings, args.checkIn, args.checkOut, args.now);
   const database = await db();
@@ -110,6 +124,7 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
           await tx.query<{
             id: string; status: string; base_price_paise: number; extra_guest_price_paise: number;
             base_occupancy: number; max_adults: number; max_children: number; max_occupancy: number;
+            weekend_price_paise: number | null; min_nights: number;
           }>(`select * from rooms where slug = $1 and deleted_at is null`, [args.roomSlug])
         )[0];
         if (!room || (room.status !== "published" && !args.allowUnpublished)) throw notFound("Room");
@@ -125,7 +140,7 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
         try {
           qt = quote({
             room, rates, checkIn: args.checkIn, checkOut: args.checkOut, adults: args.adults, children: args.children,
-            settings: { ...pricingSettings(settings), paymentMode: args.paymentMode }, coupon, today: todayIST(args.now),
+            settings: { ...pricingSettings(settings), paymentMode: args.paymentMode }, coupon, today: todayIST(args.now), ignoreMinNights: args.allowUnpublished,
           });
         } catch (e) {
           if (e instanceof PricingError) throw new AppError(e.detail.code, e.message);
@@ -134,7 +149,8 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
 
         // Lock a free unit. The exclusion constraint on room_inventory is the
         // final guarantee; the row lock just keeps concurrent attempts orderly.
-        const unit = (
+        const holds = args.holdInventory !== false;
+        const unit = !holds ? { id: null } : (
           await tx.query<{ id: string }>(
             `select u.id from physical_room_units u
               where u.room_id = $1 and u.status = 'active'
@@ -148,7 +164,7 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
         )[0];
         if (!unit) throw conflict("not_available", "Sorry — this room is no longer available for these dates.");
 
-        const guestId = await upsertGuest(tx, args.guest);
+        const guestId = await upsertGuest(tx, args.guest, args.guestId);
         const token = randomToken();
         const reference = await uniqueReference(tx);
         const dueNow = qt.due_now_paise;
@@ -160,19 +176,21 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
             `insert into bookings (reference, guest_id, room_id, unit_id, check_in, check_out, nights, adults, children,
                 status, payment_status, payment_mode, subtotal_paise, discount_paise, tax_paise, total_paise,
                 amount_due_now_paise, price_breakdown, coupon_id, special_requests, source, access_token_hash,
-                hold_expires_at, policies_accepted_at, created_by)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'unpaid',$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+                hold_expires_at, policies_accepted_at, created_by, purpose, advance_mode, advance_value, ad_click)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'unpaid',$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
              returning *`,
             [
               reference, guestId, room.id, unit.id, args.checkIn, args.checkOut, qt.nights, args.adults, args.children,
               status, args.paymentMode, qt.subtotal_paise, qt.discount_paise, qt.tax_paise, qt.total_paise, dueNow,
               JSON.stringify(qt), coupon ? (coupon as { id: string }).id : null, args.specialRequests, args.source,
               sha256(token), holdUntil, args.policiesAccepted ? args.now : null, args.actor.id,
+              args.purpose ?? "", args.advance?.mode ?? "pct", args.advance?.value ?? settings.payment.advance_percent,
+              args.adClick ? JSON.stringify(args.adClick) : null,
             ],
           )
         )[0];
 
-        await tx.query(
+        if (holds) await tx.query(
           `insert into room_inventory (unit_id, room_id, stay, kind, booking_id, hold_expires_at)
            values ($1, $2, daterange($3::date, $4::date, '[)'), $5, $6, $7)`,
           [unit.id, room.id, args.checkIn, args.checkOut, holdUntil ? "hold" : "booking", booking.id, holdUntil],
@@ -200,7 +218,27 @@ async function allocate(args: AllocateArgs): Promise<CreatedBooking> {
   }
 }
 
-async function upsertGuest(tx: Queryable, g: AllocateArgs["guest"]): Promise<string> {
+/** Finds the guest by the chosen record, then email, then mobile number; otherwise adds them. */
+export async function upsertGuest(tx: Queryable, g: AllocateArgs["guest"], guestId?: string): Promise<string> {
+  const key = phoneKey(g.phone);
+  const [known] = await tx.query<{ id: string; by_email: boolean }>(
+    `select id, (email is not null and lower(email) = lower($2::text)) as by_email from guests
+      where id = $1::uuid
+         or ($2::text is not null and lower(email) = lower($2::text))
+         -- A shared number is not proof of identity: only match it when the emails don't disagree.
+         or ($3::text <> '' and phone_key = $3::text and (email is null or $2::text is null))
+      order by (id = $1::uuid) desc nulls last, by_email desc, created_at limit 1`,
+    [guestId ?? null, g.email, key.length === 10 ? key : ""],
+  );
+  if (known) {
+    await tx.query(
+      `update guests set full_name = $2, phone = coalesce(nullif($3, ''), phone), city = coalesce(nullif($4, ''), city), preferred_language = $5,
+              email = case when $6::text is null or exists (select 1 from guests o where o.id <> $1 and lower(o.email) = lower($6::text)) then email else $6 end
+        where id = $1`,
+      [known.id, g.fullName, g.phone ?? "", g.city ?? "", g.preferredLanguage, g.email],
+    );
+    return known.id;
+  }
   if (g.email) {
     const [row] = await tx.query<{ id: string }>(
       `insert into guests (full_name, email, phone, city, preferred_language)
@@ -230,9 +268,10 @@ async function uniqueReference(tx: Queryable): Promise<string> {
 }
 
 /** Guest-facing booking creation from the website. Prices and payment rules come from the server only. */
-export async function createWebsiteBooking(input: CreateBookingInput, now = new Date()): Promise<CreatedBooking> {
+/** `request` sends it as an enquiry with nothing to pay yet: the room is held until the team replies. */
+export async function createWebsiteBooking(input: CreateBookingInput, now = new Date(), opts: { request?: boolean; ad?: AdClick } = {}): Promise<CreatedBooking> {
   const settings = await getSettings();
-  const mode = settings.payment.mode;
+  const mode = opts.request ? "pay_at_property" : settings.payment.mode;
   return allocate({
     roomSlug: input.roomSlug,
     checkIn: input.checkIn,
@@ -243,7 +282,8 @@ export async function createWebsiteBooking(input: CreateBookingInput, now = new 
     additionalGuests: input.additionalGuests,
     specialRequests: input.specialRequests,
     couponCode: input.couponCode || undefined,
-    source: "website",
+    source: opts.ad ? adSource(opts.ad) ?? (opts.request ? "website_enquiry" : "website") : opts.request ? "website_enquiry" : "website",
+    adClick: opts.ad,
     paymentMode: mode,
     initialStatus: mode === "pay_at_property" ? "requested" : "pending_payment",
     holdMinutes: settings.booking.hold_minutes,
@@ -387,7 +427,14 @@ export async function applyCapturedPayment(
       where id = $1`,
     [p.id, providerPaymentId, method],
   );
+  await tx.query(
+    `update payment_links set status = 'paid', paid_at = now(), payment_id = $2 where booking_id = $1 and status = 'open' and amount_paise <= $3`,
+    [b.id, p.id, p.amount_paise],
+  );
   const paid = b.amount_paid_paise + p.amount_paise;
+  const how = providerPaymentId ? "Razorpay" : (MANUAL_METHODS[method as ManualMethod] ?? method ?? "recorded by staff");
+  await logActivity(tx, b.id, { channel: "payment", kind: "received", body: `${formatINR(p.amount_paise)} received · ${how}`, status: "done", by: actor.id });
+  if (paid - b.amount_refunded_paise >= b.total_paise) await cancelScheduled(tx, b.id);
   await tx.query(`update bookings set amount_paid_paise = $2, payment_status = $3 where id = $1`, [
     b.id, paid, derivePaymentStatus(b.total_paise, paid, b.amount_refunded_paise),
   ]);
@@ -404,16 +451,24 @@ export async function applyCapturedPayment(
     return { outcome: "confirmed", bookingId: b.id };
   }
 
+  if (b.status === "requested") {
+    // An enquiry becomes firm the moment money arrives, if the nights are still free.
+    try {
+      await holdNights(tx, b, "booking", null);
+      await setStatus(tx, b, "confirmed", actor, "Payment received");
+      return { outcome: "confirmed", bookingId: b.id };
+    } catch (e) {
+      // Staff see the clash and nothing is recorded; an online payment has already been taken and must be refunded.
+      if (!(e instanceof AppError) || e.code !== "not_available" || actor.id) throw e;
+      await audit(actor, "payment.needs_refund", "booking", b.id, { after: { reason: "paid enquiry, room taken", payment: p.id } }, tx);
+      return { outcome: "needs_refund", bookingId: b.id, reason: "Payment arrived but the room was taken in the meantime." };
+    }
+  }
+
   if (b.status === "expired") {
     // Hold ran out before payment arrived. Re-acquire the same nights if still free.
     try {
-      await tx.query(`savepoint reacquire`);
-      await tx.query(
-        `insert into room_inventory (unit_id, room_id, stay, kind, booking_id)
-         values ($1, $2, daterange($3::date, $4::date, '[)'), 'booking', $5)`,
-        [b.unit_id, b.room_id, b.check_in, b.check_out, b.id],
-      );
-      await tx.query(`release savepoint reacquire`);
+      await holdNights(tx, b, "booking", null);
       await tx.query(`update bookings set status = 'confirmed' where id = $1`, [b.id]);
       await tx.query(
         `insert into booking_status_history (booking_id, from_status, to_status, changed_by, note) values ($1,'expired','confirmed',$2,'Late payment; room still free')`,
@@ -421,8 +476,7 @@ export async function applyCapturedPayment(
       );
       return { outcome: "confirmed", bookingId: b.id };
     } catch (e) {
-      if (!isExclusionViolation(e)) throw e;
-      await tx.query(`rollback to savepoint reacquire`);
+      if (!(e instanceof AppError) || e.code !== "not_available") throw e;
       await audit(actor, "payment.needs_refund", "booking", b.id, { after: { reason: "late payment, room taken", payment: p.id } }, tx);
       return { outcome: "needs_refund", bookingId: b.id, reason: "Payment arrived after the hold expired and the room was taken." };
     }
@@ -435,7 +489,50 @@ export async function applyCapturedPayment(
   return { outcome: "recorded", bookingId: b.id };
 }
 
-async function setStatus(tx: Queryable, b: Pick<BookingRow, "id" | "status">, to: BookingStatus, actor: AuditActor, note = "") {
+/**
+ * Makes sure a booking occupies its nights: changes the row it already has, or takes a free unit.
+ * Throws "not_available", naming the booking in the way, when there is none.
+ */
+export async function holdNights(tx: Queryable, b: BookingRow, kind: "hold" | "booking", until: Date | null): Promise<void> {
+  const [held] = await tx.query<{ id: string }>(
+    `update room_inventory set kind = $2, hold_expires_at = $3 where booking_id = $1 and active returning id`,
+    [b.id, kind, until],
+  );
+  if (held) return;
+  await expireStaleHolds(tx);
+  const [unit] = await tx.query<{ id: string }>(
+    `select u.id from physical_room_units u
+      where u.room_id = $1 and u.status = 'active'
+        and not exists (select 1 from room_inventory i where i.unit_id = u.id and i.active and i.stay && daterange($2::date, $3::date, '[)'))
+      order by (u.id = $4) desc nulls last, u.code limit 1 for update of u`,
+    [b.room_id, b.check_in, b.check_out, b.unit_id],
+  );
+  if (unit) {
+    await tx.query("savepoint hold_nights");
+    try {
+      await tx.query(
+        `insert into room_inventory (unit_id, room_id, stay, kind, booking_id, hold_expires_at)
+         values ($1, $2, daterange($3::date, $4::date, '[)'), $5, $6, $7)`,
+        [unit.id, b.room_id, b.check_in, b.check_out, kind, b.id, until],
+      );
+      await tx.query("release savepoint hold_nights");
+      await tx.query("update bookings set unit_id = $2 where id = $1", [b.id, unit.id]);
+      return;
+    } catch (e) {
+      if (!isExclusionViolation(e)) throw e;
+      await tx.query("rollback to savepoint hold_nights");
+    }
+  }
+  const [other] = await tx.query<{ reference: string }>(
+    `select o.reference from room_inventory i join bookings o on o.id = i.booking_id
+      where i.room_id = $1 and i.active and i.stay && daterange($2::date, $3::date, '[)') limit 1`,
+    [b.room_id, b.check_in, b.check_out],
+  );
+  throw conflict("not_available", other ? `These dates are already held by ${other.reference}.` : "These dates are blocked on the calendar.");
+}
+
+export async function setStatus(tx: Queryable, b: Pick<BookingRow, "id" | "status">, to: BookingStatus, actor: AuditActor, note = "") {
+  if (to === "confirmed" && b.status === "requested") await holdNights(tx, b as BookingRow, "booking", null);
   if (!canTransition(b.status, to)) throw new AppError("invalid_transition", `Cannot change a ${b.status} booking to ${to}.`, 409);
   const extra =
     to === "checked_in" ? ", checked_in_at = now()" : to === "checked_out" ? ", checked_out_at = now()" : to === "cancelled" ? ", cancelled_at = now()" : "";

@@ -6,7 +6,8 @@ import { env, integrations, sessionSecret } from "../env";
 import { hmacSha256Hex, safeEqual } from "../crypto";
 import { q, q1 } from "../db";
 import { AppError, forbidden, unauthorized } from "../errors";
-import { permissionsFor, type Permission } from "@/lib/domain/rbac";
+import { permissionsFor, ROLES, type Permission, type PermissionOverride, type Role } from "@/lib/domain/rbac";
+import { homeFor } from "@/components/admin/nav";
 import type { AuditActor } from "../services/audit";
 
 export interface SessionUser {
@@ -20,9 +21,13 @@ export interface StaffUser extends SessionUser {
   permissions: Set<Permission>;
   /** True when the account requires MFA and this session has not completed it. */
   mfaPending: boolean;
+  /** The role a super admin is previewing, if any. */
+  viewAs?: Role | null;
+  canViewAs?: boolean;
 }
 
 const DEV_COOKIE = "av_dev_session";
+export const VIEW_AS_COOKIE = "av_view_as";
 
 function devAuthEnabled(): boolean {
   const e = env();
@@ -119,9 +124,10 @@ export async function ensureProfile(user: SessionUser): Promise<void> {
 export async function getStaffUser(): Promise<StaffUser | null> {
   const user = await getSessionUser();
   if (!user) return null;
-  const row = await q1<{ full_name: string; is_staff: boolean; is_active: boolean; mfa_required: boolean; roles: string[] }>(
+  const row = await q1<{ full_name: string; is_staff: boolean; is_active: boolean; mfa_required: boolean; roles: string[]; overrides: PermissionOverride[] }>(
     `select p.full_name, p.is_staff, p.is_active, p.mfa_required,
-            coalesce(array_agg(ur.role_key) filter (where ur.role_key is not null), '{}') as roles
+            coalesce(array_agg(ur.role_key) filter (where ur.role_key is not null), '{}') as roles,
+            (select coalesce(jsonb_agg(jsonb_build_array(role_key, permission, allowed)), '[]'::jsonb) from role_permissions) as overrides
        from profiles p left join user_roles ur on ur.user_id = p.id
       where p.id = $1
       group by p.id`,
@@ -133,7 +139,11 @@ export async function getStaffUser(): Promise<StaffUser | null> {
     const { data } = await (await supabaseServer()).auth.mfa.getAuthenticatorAssuranceLevel();
     mfaPending = data?.currentLevel !== "aal2";
   }
-  return { ...user, fullName: row.full_name, roles: row.roles, permissions: permissionsFor(row.roles), mfaPending };
+  // "View as role": a super admin can narrow their own session to check what others see. It never adds access.
+  const asked = row.roles.includes("super_admin") ? (await cookies()).get(VIEW_AS_COOKIE)?.value : undefined;
+  const viewAs = asked && asked !== "super_admin" && (ROLES as readonly string[]).includes(asked) ? (asked as Role) : null;
+  const roles = viewAs ? [viewAs] : row.roles;
+  return { ...user, fullName: row.full_name, roles, permissions: permissionsFor(roles, row.overrides), mfaPending, viewAs, canViewAs: row.roles.includes("super_admin") };
 }
 
 /** For Server Components / pages: redirects instead of throwing. */
@@ -144,7 +154,7 @@ export async function requireStaffPage(permission?: Permission): Promise<StaffUs
     redirect(`/admin/login?next=${encodeURIComponent(h.get("x-pathname") ?? "/admin")}`);
   }
   if (staff.mfaPending) redirect("/admin/mfa");
-  if (permission && !staff.permissions.has(permission)) redirect("/admin?denied=" + encodeURIComponent(permission));
+  if (permission && !staff.permissions.has(permission)) redirect(homeFor(staff.permissions, permission));
   return staff;
 }
 

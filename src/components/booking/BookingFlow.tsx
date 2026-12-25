@@ -1,4 +1,5 @@
 "use client";
+import { savedAdClick } from "@/components/site/ad-click";
 import {track} from "@/components/site/PageViewTracker";
 
 import Image from "next/image";
@@ -113,6 +114,7 @@ export function BookingFlow({
         guest: { fullName: guest.fullName, email: guest.email, phone: guest.phone, city: guest.city, preferredLanguage: locale },
         specialRequests: guest.specialRequests,
         acceptPolicies: accept,
+        ad: savedAdClick(),
       }),
     });
     const json = await res.json().catch(() => ({}));

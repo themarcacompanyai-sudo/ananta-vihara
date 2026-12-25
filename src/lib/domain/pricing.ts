@@ -1,5 +1,6 @@
 import { ceilToRupee, percentOf, type Paise } from "../money";
-import { daysBetween, eachNight, istInstant } from "../dates";
+import { dayOfWeek, daysBetween, eachNight, istInstant } from "../dates";
+import { gstPercent } from "./desk";
 
 export type PaymentMode = "online_advance" | "online_full" | "pay_at_property" | "manual";
 
@@ -10,6 +11,9 @@ export interface PricingRoom {
   max_adults: number;
   max_children: number;
   max_occupancy: number;
+  /** Friday and Saturday nights, when no seasonal rate applies. */
+  weekend_price_paise?: Paise | null;
+  min_nights?: number;
 }
 
 export interface PricingRate {
@@ -40,6 +44,8 @@ export interface PricingSettings {
   taxEnabled: boolean;
   taxPercent: number;
   taxLabel: string;
+  /** GST by each night's rate instead of one percentage for all. */
+  taxSlabs?: boolean;
 }
 
 export interface QuoteInput {
@@ -52,6 +58,8 @@ export interface QuoteInput {
   settings: PricingSettings;
   coupon?: PricingCoupon | null;
   today: string;
+  /** Staff may sell a shorter stay than the website allows. */
+  ignoreMinNights?: boolean;
 }
 
 export interface NightLine {
@@ -131,13 +139,14 @@ export function quote(input: QuoteInput): Quote {
   if (occ) throw new PricingError(occ);
 
   const lines: NightLine[] = [];
-  let minNights = 1;
+  let minNights = room.min_nights ?? 1;
   for (const date of eachNight(checkIn, checkOut)) {
     const r = rateFor(date, rates);
     if (r) minNights = Math.max(minNights, r.min_nights);
-    lines.push({ date, price_paise: r ? r.price_paise : room.base_price_paise, rate_name: r ? r.name : "Standard rate" });
+    const weekend = !r && room.weekend_price_paise && [5, 6].includes(dayOfWeek(date));
+    lines.push({ date, price_paise: r ? r.price_paise : weekend ? room.weekend_price_paise! : room.base_price_paise, rate_name: r ? r.name : weekend ? "Weekend rate" : "Standard rate" });
   }
-  if (nights < minNights) {
+  if (nights < minNights && !input.ignoreMinNights) {
     throw new PricingError({ code: "min_nights", message: `A minimum stay of ${minNights} nights applies to these dates.`, min_nights: minNights });
   }
 
@@ -156,7 +165,17 @@ export function quote(input: QuoteInput): Quote {
   }
 
   const taxable = subtotal - discount;
-  const tax = settings.taxEnabled ? percentOf(taxable, settings.taxPercent) : 0;
+  let tax = 0;
+  let taxPercent = 0;
+  if (settings.taxEnabled && settings.taxSlabs) {
+    // Each night is taxed at its own slab, on its share of the discounted price.
+    const perNight = lines.map((l) => l.price_paise + extraGuests * room.extra_guest_price_paise);
+    tax = Math.round(perNight.reduce((sum, night) => sum + (night * (subtotal ? taxable / subtotal : 0) * gstPercent(night)) / 100, 0));
+    taxPercent = Math.max(...perNight.map(gstPercent));
+  } else if (settings.taxEnabled) {
+    tax = percentOf(taxable, settings.taxPercent);
+    taxPercent = settings.taxPercent;
+  }
   const total = taxable + tax;
 
   let dueNow = 0;
@@ -175,7 +194,7 @@ export function quote(input: QuoteInput): Quote {
     taxable_paise: taxable,
     tax_paise: tax,
     tax_label: settings.taxLabel,
-    tax_percent: settings.taxEnabled ? settings.taxPercent : 0,
+    tax_percent: taxPercent,
     total_paise: total,
     payment_mode: settings.paymentMode,
     due_now_paise: dueNow,

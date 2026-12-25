@@ -47,8 +47,7 @@ export function templeTimes(t: Pick<Temple, "timings">): { am: string | null; pm
 export const isHomeTemple = (t: Pick<Temple, "stated_distance_km" | "town">) =>
   (t.stated_distance_km !== null && Number(t.stated_distance_km) <= 0.5) || /thirukolur/i.test(t.town);
 
-export function guideTemple(t: Temple, locale: Locale): GuideTemple {
-  const c = avCopy(locale).guide;
+export function guideTemple(t: Temple, locale: Locale, c = avCopy(locale).guide): GuideTemple {
   const ta = locale === "ta";
   const name = ((ta && t.name_ta) || t.name_en).replace(/\s+(Temple|கோயில்)$/u, "");
   const home = isHomeTemple(t);
@@ -68,13 +67,12 @@ export function guideTemple(t: Temple, locale: Locale): GuideTemple {
 const CIRCUITS = ["nava_tirupati", "nava_kailayam"] as const;
 
 /** Groups published temples into the guide's tabs: the two circuits, then any others. */
-export function buildGuide(temples: Temple[], locale: Locale): GuideCircuit[] {
-  const c = avCopy(locale).guide;
+export function buildGuide(temples: Temple[], locale: Locale, c = avCopy(locale).guide): GuideCircuit[] {
   const inCircuit = (t: Temple, key: string) => t.category === key || t.circuits?.includes(key);
   const byOrder = (a: Temple, b: Temple) => (a.circuit_order ?? 99) - (b.circuit_order ?? 99) || Number(a.stated_distance_km ?? 999) - Number(b.stated_distance_km ?? 999);
   const out: GuideCircuit[] = [
-    { key: "nava_tirupati", label: c.tirupati, text: c.tirupatiText, items: temples.filter((t) => inCircuit(t, "nava_tirupati")).sort(byOrder).map((t) => guideTemple(t, locale)) },
-    { key: "nava_kailayam", label: c.kailayam, text: c.kailayamText, items: temples.filter((t) => inCircuit(t, "nava_kailayam")).sort(byOrder).map((t) => guideTemple(t, locale)) },
+    { key: "nava_tirupati", label: c.tirupati, text: c.tirupatiText, items: temples.filter((t) => inCircuit(t, "nava_tirupati")).sort(byOrder).map((t) => guideTemple(t, locale, c)) },
+    { key: "nava_kailayam", label: c.kailayam, text: c.kailayamText, items: temples.filter((t) => inCircuit(t, "nava_kailayam")).sort(byOrder).map((t) => guideTemple(t, locale, c)) },
   ];
   const others = temples.filter((t) => !CIRCUITS.some((k) => inCircuit(t, k)));
   if (others.length) {
@@ -82,7 +80,7 @@ export function buildGuide(temples: Temple[], locale: Locale): GuideCircuit[] {
       key: "other",
       label: locale === "ta" ? "மேலும் கோயில்கள்" : "More temples",
       text: locale === "ta" ? "திருக்கோளூரிலிருந்து ஒரு நாள் பயணத்தில் செல்லக்கூடிய மேலும் சில புகழ்பெற்ற கோயில்கள்." : "More well-known temples within a day trip of Thirukolur.",
-      items: others.sort(byOrder).map((t) => guideTemple(t, locale)),
+      items: others.sort(byOrder).map((t) => guideTemple(t, locale, c)),
     });
   }
   return out.filter((x) => x.items.length > 0);

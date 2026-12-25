@@ -43,7 +43,7 @@ export const inviteSchema = z.object({
 });
 
 function assertAssignable(actor: StaffUser, roles: readonly Role[]) {
-  const bad = roles.filter((r) => !canAssignRole(actor.roles, r));
+  const bad = roles.filter((r) => !canAssignRole(actor.roles, r, actor.permissions));
   if (bad.length) throw forbidden(`You cannot assign: ${bad.join(", ")}.`);
 }
 
@@ -109,7 +109,7 @@ export async function updateStaff(id: string, patch: z.infer<typeof staffPatchSc
     throw new AppError("self_change", "You cannot change your own roles or deactivate yourself. Ask another administrator.", 409);
   }
   // Only a super admin may change a super admin or an administrator.
-  if (target.roles.some((r) => !canAssignRole(actor.roles, r))) throw forbidden("Only a Super Admin can change this account.");
+  if (target.roles.some((r) => !canAssignRole(actor.roles, r, actor.permissions))) throw forbidden("Only a Super Admin can change this account.");
   if (patch.roles) assertAssignable(actor, patch.roles);
 
   const losesSuper = target.roles.includes("super_admin") && ((patch.roles && !patch.roles.includes("super_admin")) || patch.is_active === false);

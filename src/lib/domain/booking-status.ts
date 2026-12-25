@@ -12,12 +12,13 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const transitions: Record<BookingStatus, BookingStatus[]> = {
   pending_payment: ["confirmed", "expired", "cancelled"],
-  requested: ["confirmed", "cancelled"],
+  requested: ["pending_payment", "confirmed", "cancelled"],
   confirmed: ["checked_in", "cancelled", "no_show"],
   checked_in: ["checked_out"],
   checked_out: [],
   cancelled: [],
-  expired: [],
+  // Staff may send the link again if the room is still free.
+  expired: ["pending_payment"],
   no_show: [],
 };
 

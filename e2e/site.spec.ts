@@ -1,12 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
 const root = "/api/v1/admin";
 const headers = { Origin: "http://127.0.0.1:3487" };
+type Cookies = Awaited<ReturnType<ReturnType<Page["context"]>["cookies"]>>;
+const signedIn = new Map<string, Cookies>();
+/** Signs in once per person and reuses it, because sign-in attempts are rate limited. */
 async function login(page: Page, email = "superadmin@dev.local") {
+  const saved = signedIn.get(email);
+  if (saved) return page.context().addCookies(saved);
   const result = await page.request.post(root + "/auth/login", {
     headers,
     data: { email },
   });
   expect(result.ok(), await result.text()).toBeTruthy();
+  signedIn.set(email, await page.context().cookies());
 }
 for (const width of [1440, 390]) {
   test("Discovery and navigation at " + width, async ({ page }, info) => {
@@ -72,6 +78,19 @@ test("Staff console and role enforcement", async ({ page }) => {
     "/cinematic",
     "/reviews",
     "/planner",
+    "/circuits",
+    "/today",
+    "/automations",
+    "/seo",
+    "/website",
+    "/content-calendar",
+    "/editorial-calendar",
+    "/ads",
+    "/ads/meta",
+    "/ads/google",
+    "/leads",
+    "/insights",
+    "/settings/advanced",
     "/articles",
     "/analytics",
     "/reservations",
@@ -198,7 +217,7 @@ test("Review verification and moderation", async ({ page }) => {
 });
 test("Change a planner circuit and restore it", async ({ page }) => {
   await login(page);
-  await page.goto("/admin/planner");
+  await page.goto("/admin/circuits");
   for (const name of ["Hide from planner", "Offer in planner"]) {
     const response = page.waitForResponse(
       (r) =>
@@ -208,6 +227,34 @@ test("Change a planner circuit and restore it", async ({ page }) => {
     await page.getByRole("button", { name }).first().click();
     expect((await response).ok()).toBeTruthy();
   }
+});
+
+test("Approved temples open the public trip planner", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/planner");
+  await page.getByRole("button", { name: "Knowledge base", exact: true }).click();
+  for (let n = 1; n <= 3; n++) {
+    const saved = page.waitForResponse((r) => r.url().includes("/console/planner.approve"));
+    await page.getByRole("button", { name: "Approve", exact: true }).first().click();
+    expect((await saved).ok()).toBeTruthy();
+    await expect(page.getByRole("button", { name: "Unapprove" })).toHaveCount(n);
+  }
+  await page.goto("/journey-planner");
+  await page.locator("#tq-from").fill("Madurai");
+  const plan = page.waitForResponse((r) => r.url().includes("/api/v1/trip") && r.request().method() === "POST");
+  await page.locator("main form .btn--saffron").first().click();
+  expect((await plan).ok()).toBeTruthy();
+  await expect(page.getByRole("button", { name: /Book a room/ })).toBeVisible();
+});
+
+test("Ads pages say what is not connected instead of showing made-up numbers", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/ads/google");
+  await expect(page.getByText("Google Ads · not connected")).toBeVisible();
+  const res = await page.request.post(root + "/console/ads.report-google", { headers, data: { on: true } });
+  expect(res.status()).toBe(503);
+  await login(page, "reception@dev.local");
+  expect((await page.request.post(root + "/console/ads.report-google", { headers, data: { on: true } })).status()).toBe(403);
 });
 
 test("Guest can request an available room and reach the private booking page", async ({

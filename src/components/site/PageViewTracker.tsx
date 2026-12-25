@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
+import { keepAdClick } from "./ad-click";
 
 function sessionId(): string {
   try {
@@ -39,6 +40,7 @@ function Tracker({ locale }: { locale: string }) {
         sessionStorage.setItem("av_visit","1")
       }
     }catch{}
+    keepAdClick(search);
     track("page_view", {
       locale,
       utm_source: search.get("utm_source") ?? undefined,

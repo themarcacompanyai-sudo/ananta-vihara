@@ -1,54 +1,69 @@
 import Link from "next/link";
 import { requireStaffPage } from "@/server/auth/session";
 import { auditFilterSchema, listAudit } from "@/server/services/admin-inbox";
+import { auditDetail, auditLook, auditTitle } from "@/lib/domain/audit-text";
 import { formatDateTime } from "@/lib/dates";
-import { Card, PageHeader, Pager, Table } from "@/components/admin/ui";
+import { Ic } from "@/components/avx/Icon";
+import { ago, PageHead } from "@/components/avx/view";
 
 export const metadata = { title: "Audit log" };
-
-const short = (v: unknown) => {
-  if (v == null) return "";
-  const s = JSON.stringify(v);
-  return s.length > 220 ? s.slice(0, 220) + "…" : s;
-};
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireStaffPage("audit.view");
   const sp = await searchParams;
   const f = auditFilterSchema.parse(sp);
   const { rows, hasMore } = await listAudit(f);
-  const qs = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "page" && v) as [string, string][]).toString();
+  const link = (page: number) => `/admin/audit?${new URLSearchParams([...Object.entries(sp).filter(([k, v]) => k !== "page" && v), ["page", String(page)]])}`;
   return (
-    <>
-      <PageHeader eyebrow="Business" title="Audit log">
-        Every staff action that changes data, with who did it and what changed. Entries cannot be edited or deleted from the dashboard.
-      </PageHeader>
-      <form className="mb-4 flex flex-wrap items-end gap-3">
-        <label><span className="adm-label">Staff email</span><input name="actor" defaultValue={f.actor} className="adm-input" /></label>
-        <label><span className="adm-label">Action starts with</span><input name="action" defaultValue={f.action} placeholder="booking., settings." className="adm-input" /></label>
-        <label><span className="adm-label">Entity type or ID</span><input name="entity" defaultValue={f.entity} className="adm-input" /></label>
-        <label><span className="adm-label">From</span><input type="date" name="from" defaultValue={f.from} className="adm-input" /></label>
-        <label><span className="adm-label">To</span><input type="date" name="to" defaultValue={f.to} className="adm-input" /></label>
-        <button className="adm-btn adm-btn-secondary">Filter</button>
-        <Link href="/admin/audit" className="self-center text-sm text-stone underline">Reset</Link>
+    <div className="avx avx-page">
+      <PageHead eyebrow="Admin" title="Audit" em="log" text="Every change, who made it and when. It can't be edited, even by the super admin." />
+      <form className="toolbar">
+        <div className="range">
+          <input name="actor" defaultValue={f.actor} placeholder="Staff email" aria-label="Staff email" />
+          <input name="action" defaultValue={f.action} placeholder="Action, e.g. booking" aria-label="Action starts with" />
+          <input type="date" name="from" defaultValue={f.from} aria-label="From date" />
+          <span className="range__to">→</span>
+          <input type="date" name="to" defaultValue={f.to} aria-label="To date" />
+          <button className="btn btn--saffron btn--sm">Filter</button>
+          <Link href="/admin/audit" className="linkbtn">Reset</Link>
+        </div>
       </form>
-      <Card pad={false}>
-        <Table head={["When", "Who", "Action", "Entity", "Change"]} empty="No entries.">
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td className="whitespace-nowrap text-xs">{formatDateTime(r.created_at)}</td>
-              <td className="text-xs">{r.actor_email ?? "system"}{r.ip && <p className="text-stone">{r.ip}</p>}</td>
-              <td className="font-mono text-xs">{r.action}</td>
-              <td className="text-xs">{r.entity_type}{r.entity_id && <p className="font-mono text-stone">{r.entity_id.slice(0, 13)}</p>}</td>
-              <td className="max-w-md break-all font-mono text-[11px] text-stone">
-                {r.before != null && <p><span className="text-red-800">−</span> {short(r.before)}</p>}
-                {r.after != null && <p><span className="text-emerald">+</span> {short(r.after)}</p>}
-              </td>
-            </tr>
-          ))}
-        </Table>
-        <Pager page={f.page} hasMore={hasMore} base={`/admin/audit${qs ? `?${qs}` : ""}`} />
-      </Card>
-    </>
+      <section className="card">
+        {rows.length === 0 && <p className="empty">No entries match.</p>}
+        <ul className="timeline">
+          {rows.map((r, i) => {
+            const look = auditLook(r.action);
+            const detail = auditDetail(r.before, r.after);
+            return (
+              <li key={r.id} style={{ ["--i" as string]: Math.min(i, 20) }}>
+                <span className="tl__ic" style={{ ["--c" as string]: `rgb(var(${look.tint}))` }}>
+                  <Ic n={look.icon} />
+                </span>
+                <div>
+                  <b>{r.actor_email ?? "system"}</b> · {auditTitle(r.action)}
+                  {detail && <small>{detail}</small>}
+                  {(r.before != null || r.after != null) && (
+                    <details className="tl__more">
+                      <summary>Full record</summary>
+                      {r.entity_type} {r.entity_id}
+                      {r.ip && ` · from ${r.ip}`}
+                      {r.before != null && <div>Before: {JSON.stringify(r.before)}</div>}
+                      {r.after != null && <div>After: {JSON.stringify(r.after)}</div>}
+                    </details>
+                  )}
+                </div>
+                <time dateTime={new Date(r.created_at).toISOString()} title={formatDateTime(r.created_at)}>{ago(r.created_at)}</time>
+              </li>
+            );
+          })}
+        </ul>
+        {(f.page > 1 || hasMore) && (
+          <p style={{ display: "flex", gap: ".5rem", marginTop: "1rem" }}>
+            {f.page > 1 && <Link className="btn btn--ghost btn--sm" href={link(f.page - 1)}>Newer</Link>}
+            {hasMore && <Link className="btn btn--ghost btn--sm" href={link(f.page + 1)}>Older</Link>}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }

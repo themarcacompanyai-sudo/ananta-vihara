@@ -15,6 +15,7 @@ export interface Room extends PricingRoom {
   slug: string;
   name_en: string;
   name_ta: string;
+  label_en: string;
   summary_en: string;
   summary_ta: string;
   description_en: string;
@@ -83,6 +84,9 @@ export const AMENITY_LABELS: Record<string, { en: string; ta: string }> = {
   cctv_common_areas: { en: "CCTV in common areas", ta: "பொதுப் பகுதிகளில் CCTV" },
   drinking_water: { en: "Drinking water", ta: "குடிநீர்" },
   desk: { en: "Desk and seating", ta: "மேசை மற்றும் இருக்கை" },
+  tv: { en: "TV", ta: "தொலைக்காட்சி" },
+  fridge: { en: "Fridge", ta: "குளிர்பதனப் பெட்டி" },
+  extra_bed_on_request: { en: "Extra bed on request", ta: "கோரிக்கையின் பேரில் கூடுதல் படுக்கை" },
   toiletries: { en: "Toiletries", ta: "கழிப்பறை பொருட்கள்" },
 };
 

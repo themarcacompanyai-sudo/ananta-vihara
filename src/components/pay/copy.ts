@@ -1,0 +1,31 @@
+export const payCopy = {
+  en: {
+    eyebrow: { advance: "Your stay is held", balance: "Your stay", confirmed: "Your stay", expired: "Booking link", closed: "Booking link" },
+    until: "Held until {time}", nights: "{n} nights", night: "1 night", guests: "{n} guests", guest: "1 guest",
+    total: "Total stay", totalTax: "Total stay (incl. GST)", now: "Pay now to confirm", nowBalance: "Pay now", later: "Balance at check-in", paid: "Already paid",
+    name: "Full name", mobile: "Mobile", email: "Email (optional)", city: "City", purpose: "Purpose of visit", idType: "ID type", id: "Upload ID (photo or PDF)", idHave: "Your ID is already with us. Add a file only to replace it.",
+    consent: "My ID is used only for check-in verification and is deleted {days} days after check-out.",
+    pay: "Pay {amount} securely", save: "Send my details", busy: "One moment…", fine: "Razorpay · UPI, cards, netbanking",
+    offline: "Online payment is not switched on yet. Send your details and our team will contact you to collect the advance.",
+    savedTitle: "Your details are with us", savedBody: "Our team will contact you to collect the {amount} advance. Your booking is confirmed once it is received.",
+    doneTitle: "Booking confirmed", doneBalance: "Payment received", doneBody: "{amount} paid. Thank you! We look forward to welcoming you.",
+    confirmedTitle: "This booking is confirmed", expiredTitle: "This link has expired", expiredBody: "The dates were released because the advance was not paid in time. Call or message us and we will send a new link if the room is still free.",
+    closedTitle: "This booking is closed", closedBody: "Please contact us if you would like to book again.",
+    notPaid: "The payment was not completed. You can try again.", big: "The file is too large. Choose one under 4 MB.", call: "Call us", wa: "WhatsApp us", manage: "View your booking",
+  },
+  ta: {
+    eyebrow: { advance: "உங்கள் தங்கும் நாட்கள் நிறுத்தி வைக்கப்பட்டுள்ளன", balance: "உங்கள் தங்கல்", confirmed: "உங்கள் தங்கல்", expired: "முன்பதிவு இணைப்பு", closed: "முன்பதிவு இணைப்பு" },
+    until: "{time} வரை நிறுத்தி வைக்கப்படும்", nights: "{n} இரவுகள்", night: "1 இரவு", guests: "{n} விருந்தினர்கள்", guest: "1 விருந்தினர்",
+    total: "மொத்தத் தொகை", totalTax: "மொத்தத் தொகை (GST உட்பட)", now: "உறுதிசெய்ய இப்போது செலுத்த", nowBalance: "இப்போது செலுத்த", later: "வருகையின் போது மீதி", paid: "ஏற்கனவே செலுத்தியது",
+    name: "முழுப் பெயர்", mobile: "கைபேசி எண்", email: "மின்னஞ்சல் (விருப்பம்)", city: "ஊர்", purpose: "வருகையின் நோக்கம்", idType: "அடையாள ஆவணம்", id: "அடையாள ஆவணத்தைப் பதிவேற்றவும் (படம் அல்லது PDF)", idHave: "உங்கள் அடையாள ஆவணம் எங்களிடம் உள்ளது. மாற்ற வேண்டுமெனில் மட்டும் புதிய கோப்பைச் சேர்க்கவும்.",
+    consent: "எனது அடையாள ஆவணம் வருகைச் சரிபார்ப்புக்கு மட்டுமே பயன்படும்; தங்கல் முடிந்து {days} நாட்களில் நீக்கப்படும்.",
+    pay: "{amount} பாதுகாப்பாகச் செலுத்து", save: "விவரங்களை அனுப்பு", busy: "சற்று பொறுக்கவும்…", fine: "Razorpay · UPI, கார்டு, நெட்பேங்கிங்",
+    offline: "ஆன்லைன் கட்டணம் இன்னும் தொடங்கப்படவில்லை. உங்கள் விவரங்களை அனுப்புங்கள்; முன்பணம் பெற எங்கள் குழு தொடர்புகொள்ளும்.",
+    savedTitle: "உங்கள் விவரங்கள் கிடைத்தன", savedBody: "{amount} முன்பணம் பெற எங்கள் குழு உங்களைத் தொடர்புகொள்ளும். அது கிடைத்ததும் முன்பதிவு உறுதியாகும்.",
+    doneTitle: "முன்பதிவு உறுதியானது", doneBalance: "கட்டணம் பெறப்பட்டது", doneBody: "{amount} செலுத்தப்பட்டது. நன்றி! உங்களை வரவேற்கக் காத்திருக்கிறோம்.",
+    confirmedTitle: "இந்த முன்பதிவு உறுதியாகியுள்ளது", expiredTitle: "இந்த இணைப்பு காலாவதியானது", expiredBody: "உரிய நேரத்தில் முன்பணம் செலுத்தப்படாததால் நாட்கள் விடுவிக்கப்பட்டன. எங்களைத் தொடர்புகொண்டால், அறை இருந்தால் புதிய இணைப்பை அனுப்புவோம்.",
+    closedTitle: "இந்த முன்பதிவு முடிந்துவிட்டது", closedBody: "மீண்டும் முன்பதிவு செய்ய எங்களைத் தொடர்புகொள்ளவும்.",
+    notPaid: "கட்டணம் முடிவடையவில்லை. மீண்டும் முயலலாம்.", big: "கோப்பு மிகப் பெரியது. 4 MB-க்குக் குறைவான கோப்பைத் தேர்ந்தெடுக்கவும்.", call: "அழைக்கவும்", wa: "WhatsApp செய்யவும்", manage: "முன்பதிவைப் பார்க்க",
+  },
+} as const;
+export type PayCopy = (typeof payCopy)["en"] | (typeof payCopy)["ta"];

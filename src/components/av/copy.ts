@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n";
+import { withCopy, type CopyOverrides } from "@/lib/site-copy";
 
 /**
  * Words for the approved design (header, footer, home page, temple guide, booking pop-up).
@@ -228,7 +229,7 @@ const en = {
     phoneErr: "Enter a valid 10-digit mobile number",
     email: "Email *",
     emailErr: "Check the email address",
-    emailHelp: "Your confirmation and booking link are sent here",
+    emailHelp: "Your booking confirmation is sent here",
     eta: "Expected arrival",
     etas: ["Not sure yet", "Morning (before 12 PM)", "Afternoon (12–4 PM)", "Evening (4–8 PM)", "Late night (after 8 PM)"],
     requests: "Special requests",
@@ -248,9 +249,13 @@ const en = {
     toDetails: "Continue to Guest Details",
     toReview: "Review Booking",
     confirm: "Confirm booking",
+    payConfirm: "Continue to payment",
+    requestOnly: "Send request, pay later",
+    heldTitle: "Your room is held",
+    heldText: "Your booking reference is {ref}. Pay the advance within {n} minutes to confirm your stay.",
     sending: "Sending…",
     doneTitle: "Request sent!",
-    doneText: "Your booking reference is {ref}. We've emailed your booking link. Our team will confirm your stay shortly.",
+    doneText: "Your booking reference is {ref}. Open your booking below and save the page. Our team will call or message you to confirm your stay.",
     view: "View my booking",
     pay: "Pay now",
     waConfirm: "Message us on WhatsApp",
@@ -486,7 +491,7 @@ const ta: AvCopy = {
     phoneErr: "சரியான 10 இலக்கக் கைப்பேசி எண்ணை உள்ளிடுங்கள்",
     email: "மின்னஞ்சல் *",
     emailErr: "மின்னஞ்சல் முகவரியைச் சரிபாருங்கள்",
-    emailHelp: "உறுதிப்படுத்தலும் முன்பதிவு இணைப்பும் இங்கு அனுப்பப்படும்",
+    emailHelp: "முன்பதிவு உறுதிப்படுத்தல் இங்கு அனுப்பப்படும்",
     eta: "எதிர்பார்க்கும் வருகை",
     etas: ["இன்னும் தெரியாது", "காலை (12 மணிக்கு முன்)", "மதியம் (12–4)", "மாலை (4–8)", "இரவு (8 மணிக்குப் பின்)"],
     requests: "சிறப்புக் கோரிக்கைகள்",
@@ -506,9 +511,13 @@ const ta: AvCopy = {
     toDetails: "விருந்தினர் விவரத்திற்குச் செல்",
     toReview: "முன்பதிவைச் சரிபார்",
     confirm: "முன்பதிவை உறுதிசெய்",
+    payConfirm: "பணம் செலுத்தத் தொடர்க",
+    requestOnly: "கோரிக்கை அனுப்பு, பிறகு செலுத்தலாம்",
+    heldTitle: "உங்கள் அறை ஒதுக்கப்பட்டுள்ளது",
+    heldText: "உங்கள் முன்பதிவு எண் {ref}. உறுதிசெய்ய {n} நிமிடங்களுக்குள் முன்பணம் செலுத்தவும்.",
     sending: "அனுப்புகிறது…",
     doneTitle: "கோரிக்கை அனுப்பப்பட்டது!",
-    doneText: "உங்கள் முன்பதிவு எண் {ref}. முன்பதிவு இணைப்பை மின்னஞ்சலில் அனுப்பியுள்ளோம். எங்கள் குழு விரைவில் உறுதிசெய்யும்.",
+    doneText: "உங்கள் முன்பதிவு எண் {ref}. கீழே உங்கள் முன்பதிவைத் திறந்து பக்கத்தைச் சேமித்துக்கொள்ளவும். எங்கள் குழு அழைத்தோ செய்தி அனுப்பியோ உறுதிசெய்யும்.",
     view: "என் முன்பதிவைப் பார்க்க",
     pay: "இப்போது செலுத்து",
     waConfirm: "வாட்ஸ்அப்பில் செய்தி அனுப்பு",
@@ -518,8 +527,9 @@ const ta: AvCopy = {
   },
 };
 
-export function avCopy(locale: Locale): AvCopy {
-  return locale === "ta" ? ta : en;
+/** The words for a language, with the changes published from Admin → Website content. */
+export function avCopy(locale: Locale, changes?: CopyOverrides): AvCopy {
+  return withCopy(locale === "ta" ? ta : en, changes?.[locale]);
 }
 
 /** Fills {name} placeholders. */

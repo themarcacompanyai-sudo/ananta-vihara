@@ -1,5 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { crawlerName } from "@/lib/domain/crawlers";
+import { internalKey } from "@/server/internal-key";
 
 const LOCALES = ["en", "ta"] as const;
 
@@ -24,9 +26,17 @@ async function refreshSupabase(req: NextRequest, res: NextResponse): Promise<Nex
   return res;
 }
 
-export async function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
   const headers = withPathHeader(req);
+
+  // Counted after the response, so crawlers never wait for it.
+  const ua = req.headers.get("user-agent") ?? "";
+  if (!pathname.startsWith("/admin") && crawlerName(ua)) {
+    event.waitUntil(
+      fetch(new URL("/api/v1/crawler", req.nextUrl.origin), { method: "POST", headers: { "Content-Type": "application/json", "x-av-internal": internalKey() }, body: JSON.stringify({ ua: ua.slice(0, 400), path: pathname }) }).catch(() => {}),
+    );
+  }
 
   if (pathname.startsWith("/admin")) {
     return refreshSupabase(req, NextResponse.next({ request: { headers } }));

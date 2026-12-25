@@ -8,6 +8,7 @@ import { formatINR } from "@/lib/money";
 import { siteContext } from "@/server/site";
 import { getBookingByReference, getBookingDetails, guestCanCancel, tokenMatches } from "@/server/services/bookings";
 import { integrations } from "@/server/env";
+import { tripContacts } from "@/server/services/trip";
 import { Container, PageSheet } from "@/components/site/Section";
 import { CancelBooking, PayNow } from "@/components/booking/BookingActions";
 
@@ -45,6 +46,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const invoiceReady = ["confirmed", "checked_in", "checked_out"].includes(b.status);
   const contact = settings.contact;
+  // Drivers, priests and vendors who agreed to share their number, once the stay is confirmed.
+  const helpers = ["confirmed", "checked_in"].includes(b.status) ? await tripContacts() : [];
 
   return (
     <>
@@ -126,6 +129,26 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                     {dict.nav.planner}
                   </Link>
                 </li>
+              </ul>
+            </section>
+          )}
+
+          {helpers.length > 0 && (
+            <section>
+              <h2 className="display-md">{lang === "ta" ? "உங்கள் பயணத்திற்கான தொடர்புகள்" : "Contacts for your trip"}</h2>
+              <ul className="mt-6 divide-y divide-mist">
+                {helpers.map((h) => (
+                  <li key={h.phone + h.name} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <span>
+                      <b>{h.name}</b>
+                      <span className="block text-sm text-stone">{[h.kind, h.details].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <a href={`tel:${h.phone.replace(/[^+\d]/g, "")}`} className="link-underline text-forest">
+                      <Phone size={14} className="mr-1 inline" />
+                      {h.phone}
+                    </a>
+                  </li>
+                ))}
               </ul>
             </section>
           )}

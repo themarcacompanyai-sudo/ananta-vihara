@@ -7,7 +7,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(self \"https://checkout.razorpay.com\")" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=(self \"https://checkout.razorpay.com\")" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   {
     key: "Content-Security-Policy",
@@ -16,6 +16,7 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : ""),
+      "media-src 'self' blob:" + (supabaseHost ? ` https://${supabaseHost}` : ""),
       "font-src 'self' data:",
       "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""),
       "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com",
@@ -48,7 +49,7 @@ const nextConfig: NextConfig = {
     return [...legacy, { source: "/:path+/", destination: "/:path+", statusCode: 308 as const }];
   },
   async rewrites() {
-    const sections = ["accommodation", "account", "book", "booking", "contact", "destinations", "festivals", "journal", "journey-planner", "pilgrimage-guides", "policies", "rooms", "temples", "travel-guides"];
+    const sections = ["accommodation", "account", "book", "booking", "contact", "destinations", "festivals", "journal", "journey-planner", "pay", "pilgrimage-guides", "policies", "rooms", "temples", "travel-guides"];
     return [
       { source: "/", destination: "/en" },
       ...sections.map(section => ({ source: `/${section}/:path*`, destination: `/en/${section}/:path*` })),

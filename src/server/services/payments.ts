@@ -6,7 +6,7 @@ import { razorpay, verifyCheckoutSignature, verifyWebhookSignature } from "../pa
 import { derivePaymentStatus } from "@/lib/domain/booking-status";
 import { applyCapturedPayment, getBookingForGuest, type ApplyPaymentResult, type BookingRow } from "./bookings";
 import { audit, SYSTEM_ACTOR, type AuditActor } from "./audit";
-import { onBookingConfirmed } from "./post-booking";
+import { onBookingConfirmed, onPaymentRecorded } from "./post-booking";
 
 export interface CheckoutOrder {
   keyId: string;
@@ -20,7 +20,15 @@ export interface CheckoutOrder {
 /** Creates (or reuses) the Razorpay order for a booking's amount due now. */
 export async function createCheckoutOrder(reference: string, token: string): Promise<CheckoutOrder> {
   const booking = await getBookingForGuest(reference, token);
-  if (booking.status !== "pending_payment") throw new AppError("not_payable", "This booking does not need an online payment.", 409);
+  // A link staff sent (advance, balance or another amount) decides what is payable; otherwise it is the checkout's amount.
+  const link = await q1<{ purpose: string; amount_paise: number }>(
+    `select purpose, amount_paise from payment_links where booking_id = $1 and status = 'open' and (expires_at is null or expires_at > now())`,
+    [booking.id],
+  );
+  if (booking.status !== "pending_payment" && !(link && ["confirmed", "checked_in", "checked_out"].includes(booking.status))) {
+    throw new AppError("not_payable", "This booking does not need an online payment.", 409);
+  }
+  const amountPaise = link?.amount_paise ?? booking.amount_due_now_paise;
   if (booking.hold_expires_at && new Date(booking.hold_expires_at) < new Date()) {
     throw new AppError("hold_expired", "Your reservation hold has expired. Please search again.", 409);
   }
@@ -37,11 +45,11 @@ export async function createCheckoutOrder(reference: string, token: string): Pro
       where booking_id = $1 and provider = 'razorpay' and status = 'created' and amount_paise = $2
         and created_at > now() - interval '1 hour'
       order by created_at desc limit 1`,
-    [booking.id, booking.amount_due_now_paise],
+    [booking.id, amountPaise],
   );
   let orderId = existing?.provider_order_id;
   if (!orderId) {
-    const order = await razorpay.createOrder(booking.amount_due_now_paise, booking.reference, {
+    const order = await razorpay.createOrder(amountPaise, booking.reference, {
       booking_reference: booking.reference,
       booking_id: booking.id,
     });
@@ -49,13 +57,13 @@ export async function createCheckoutOrder(reference: string, token: string): Pro
     await q(
       `insert into payments (booking_id, provider, purpose, status, amount_paise, provider_order_id, raw)
        values ($1, 'razorpay', $2, 'created', $3, $4, $5)`,
-      [booking.id, booking.payment_mode === "online_full" ? "full" : "advance", booking.amount_due_now_paise, order.id, JSON.stringify(order)],
+      [booking.id, link?.purpose ?? (booking.payment_mode === "online_full" ? "full" : "advance"), amountPaise, order.id, JSON.stringify(order)],
     );
   }
   return {
     keyId: env().RAZORPAY_KEY_ID!,
     orderId,
-    amountPaise: booking.amount_due_now_paise,
+    amountPaise,
     currency: "INR",
     reference: booking.reference,
     prefill: { name: guest?.full_name ?? "", email: guest?.email ?? null, contact: guest?.phone ?? null },
@@ -123,6 +131,8 @@ export async function settleProviderPayment(
   if (result.outcome === "confirmed") {
     await q(`insert into analytics_events (event_type, booking_id) values ('payment_succeeded', $1)`, [payment.booking_id]);
     await onBookingConfirmed(payment.booking_id);
+  } else if (result.outcome === "recorded") {
+    await onPaymentRecorded(payment.booking_id);
   }
   return { ...result, reference: payment.reference };
 }
@@ -210,6 +220,7 @@ export async function recordManualPayment(bookingId: string, input: z.infer<type
     return r;
   });
   if (result.outcome === "confirmed") await onBookingConfirmed(bookingId);
+  else if (result.outcome === "recorded") await onPaymentRecorded(bookingId);
   return result;
 }
 

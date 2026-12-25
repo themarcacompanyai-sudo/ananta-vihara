@@ -25,6 +25,7 @@ import { AvRuntime } from "@/components/av/AvRuntime";
 import { BookingModal, type BookRoom } from "@/components/av/BookingModal";
 import { GalleryModal, type PhotoSet } from "@/components/av/GalleryModal";
 import { avCopy } from "@/components/av/copy";
+import { CopyProvider } from "@/components/av/CopyProvider";
 import { GALLERY_MEDIA, ROOM_COLORS } from "@/components/av/media";
 import { clock } from "@/components/av/temple-guide";
 
@@ -54,7 +55,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const [{ settings, dict }, plan, rooms] = await Promise.all([siteContext(lang), getCinematicPlan(), listPublishedRooms()]);
-  const av = avCopy(lang);
+  const av = avCopy(lang, settings.site_copy);
   const phones = settings.contact.phones;
   const whatsapp = settings.contact.whatsapp || phones[0] || "";
   const callPhone = phones[1] ?? phones[0] ?? "";
@@ -69,6 +70,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const bookRooms: BookRoom[] = rooms.map((r, i) => {
     const cover = r.images.find((x) => x.is_cover) ?? r.images[0];
     return {
+      id: r.id,
       slug: r.slug,
       name: pick(r, "name", lang),
       flag: r.max_occupancy > 2 ? av.stays.flags[0] : r.max_occupancy === 2 ? av.stays.flags[1] : av.stays.flags[2],
@@ -99,6 +101,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-forest focus:px-4 focus:py-2 focus:text-white focus:rounded-full">
           Skip to content
         </a>
+        <CopyProvider changes={{ [lang]: settings.site_copy[lang] ?? {} }}>
         <Announce locale={lang} contact={contact} />
         <SiteHeader locale={lang} contact={contact} />
         <main id="main">{children}</main>
@@ -111,7 +114,9 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
           whatsapp={whatsapp}
           policyHref={localePath(lang, "/policies/cancellation")}
           paymentsReady={integrations.razorpay()}
+          requests={settings.desk.booking_mode === "both"}
         />
+        </CopyProvider>
         <GalleryModal sets={photoSets} labels={av.gallery} />
         {settings.features.ai_concierge && integrations.ai() && <ConciergeLauncher locale={lang} dict={dict.concierge} />}
         <PageViewTracker locale={lang} />

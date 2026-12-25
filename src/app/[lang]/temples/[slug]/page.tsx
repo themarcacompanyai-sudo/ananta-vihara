@@ -51,7 +51,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
   if (!temple) notFound();
   const { dict, settings } = await siteContext(locale);
   const T = dict.temples;
-  const c = avCopy(locale);
+  const c = avCopy(locale, settings.site_copy);
   const ta = locale === "ta";
   const [festivals, all, articles, rooms] = await Promise.all([festivalsForTemple(temple.id), listPublicTemples(), listPublishedArticles({ templeId: temple.id, limit: 3 }), listPublishedRooms()]);
   const user = await getSessionUser();
@@ -78,7 +78,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
     [T.significance, pick(temple, "significance", locale)],
     [T.travel, pick(temple, "travel_info", locale)],
   ].filter(([, body]) => body);
-  const guide = buildGuide(all, locale);
+  const guide = buildGuide(all, locale, c.guide);
   const guideKey = guide.find((g) => g.items.some((i) => i.slug === temple.slug))?.key;
   const planMsg = ta ? `வணக்கம் அனந்த விஹாரா! ${name} தரிசனத்தைத் திட்டமிட உதவ முடியுமா?` : `Hi Ananta Vihara! Can you help me plan a visit to ${name}?`;
   const mapsHref = dest.directionsHref;

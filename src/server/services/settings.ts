@@ -20,11 +20,26 @@ export interface Settings {
   social: Record<string, string>;
   booking: { check_in_time: string; check_out_time: string; hold_minutes: number; max_nights: number; max_advance_days: number; min_lead_hours: number };
   payment: { mode: PaymentMode; advance_percent: number; currency: string };
-  tax: { enabled: boolean; percent: number; label: string; gstin: string | null };
+  tax: { enabled: boolean; percent: number; label: string; gstin: string | null; slabs?: boolean };
   cancellation: { free_cancellation_hours: number; refund_percent_within_window: number; summary_en: string; summary_ta: string };
   features: { ai_concierge: boolean; journey_planner: boolean; whatsapp_notifications: boolean; guest_accounts: boolean; show_demo_content: boolean };
   house_rules: { items_en: string[]; items_ta: string[] };
   invoice: { prefix: string; legal_name: string; footer_note: string };
+  desk: { booking_mode: "both" | "pay"; hold_hours: number; id_delete_days: number; id_delete_days_imported: number };
+  automations: Automations;
+  seo_engine: { cadence: "daily" | "3_per_week" | "2_per_week" | "weekly"; fact_check: boolean; checks?: Partial<Record<"gbp" | "sitemap" | "cwv" | "reviews" | "bing", "ok" | "mid" | "no">> };
+  planner_setup: { sources: { inputs: boolean; db: boolean; web: boolean }; style: "timeline" | "table" | "cards" | "route"; contacts: "after" | "always"; questions?: unknown[] };
+  ads: { capi: boolean; offline: boolean };
+  site_copy: import("@/lib/site-copy").CopyOverrides;
+}
+
+export interface Automations {
+  welcome: { on: boolean; whatsapp: boolean; email: boolean; text: string };
+  wifi: { on: boolean; ssid: string; pass: string; text: string };
+  balance: { on: boolean; text: string };
+  reminders: { on: boolean; evening_before: boolean; morning: boolean; after: "staff" | "daily"; text: string };
+  thanks: { on: boolean; text: string };
+  checkout: { on: boolean; review_link: string; text: string };
 }
 
 export type SettingKey = keyof Settings;
@@ -43,6 +58,7 @@ export function pricingSettings(s: Settings): PricingSettings {
     taxEnabled: s.tax.enabled,
     taxPercent: s.tax.percent,
     taxLabel: s.tax.label,
+    taxSlabs: s.tax.slabs ?? false,
   };
 }
 
