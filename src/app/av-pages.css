@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Additions to the approved design (av.css) for what the single-page
+   prototype did not have: working links, the temple pages, live booking
+   states. Same tokens, sizes in the site's 16px rem.
+   ========================================================================== */
+
+/* Hero: keep the outgoing scene and sticker visible while they animate out. */
+.stage__scene.is-leaving,.sticker-photo.is-leaving{opacity:1;visibility:visible}
+
+/* Header */
+.nav a[aria-current="page"]{color:rgb(var(--av-saffron))}
+.nav__lang{border:1px solid rgba(255,255,255,.28)}
+:lang(ta) .nav a{font-size:.875rem}
+@media (min-width:1140px){:lang(ta) .nav a{padding:.5rem .6rem}}
+
+/* Mobile bar: the Book button is a button, not a link. */
+.mbar button{flex:1;display:flex;align-items:center;justify-content:center;gap:.375rem;min-height:2.875rem;border:0;border-radius:6.25rem;font:inherit;font-weight:600;font-size:.9375rem;color:#fff;background:none;cursor:pointer}
+.mbar button.primary{background:rgb(var(--av-saffron));color:rgb(var(--av-navy))}
+
+/* About: the timing pill links to the home temple. */
+a.timing{text-decoration:none}
+a.timing:hover{rotate:0deg}
+
+/* Stays: room name links to the room page. */
+.stay__name a{color:inherit;text-decoration:none}
+.stay__name a:hover{text-decoration:underline;text-decoration-color:rgb(var(--av-saffron));text-underline-offset:.25rem}
+
+/* Temple cards are links to each temple's page. */
+.temple__link{color:inherit;text-decoration:none}
+.temple__link::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit}
+.temple__link:focus-visible{outline:none}
+.temple:has(.temple__link:focus-visible){outline:3px solid rgb(var(--av-navy));outline-offset:3px}
+.temple--current{background:rgb(var(--av-navy));color:#fff;box-shadow:0 18px 30px -18px rgba(var(--av-ink),.6)}
+.temple--current:hover{background:rgb(var(--av-navy-2))}
+.temple--current .temple__num{background:rgb(var(--av-saffron));color:rgb(var(--av-navy))}
+.temple--current .temple__meta span{background:rgba(255,255,255,.14);color:#fff}
+.temple--current .temple__meta .dist{background:rgb(var(--av-saffron));color:rgb(var(--av-navy))}
+.guide__all{margin:2rem 0 0;text-align:center}
+.guide__all .btn svg{width:1.1rem;height:1.1rem}
+
+/* Booking pop-up: live states. */
+.bk__accept{display:flex;align-items:flex-start;gap:.6rem;margin-top:1rem;font-size:.875rem;line-height:1.45;color:rgb(var(--av-navy))}
+.bk__accept input{flex:none;width:1.1rem;height:1.1rem;margin-top:.12rem;accent-color:rgb(var(--av-navy))}
+.bk__accept a{color:rgb(var(--av-saffron-deep));font-weight:600}
+.bk__error{margin:.75rem 0 0;padding:.6rem .9rem;border-radius:.875rem;background:rgb(var(--av-lotus));color:rgb(var(--av-maroon));font-weight:600;font-size:.875rem}
+.bk__help{display:block;margin-top:.25rem;font-size:.75rem;color:rgb(var(--av-muted))}
+.bk__done-ctas{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin-top:1.25rem}
+.bk__row--sub{font-size:.8125rem;opacity:.85}
+.bk__nights.is-shake{animation:av-shake .3s var(--ease-standard)}
+@keyframes av-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+/* Enquiry form: sent state. */
+.form--sent{align-items:center;justify-content:center;text-align:center;min-height:24rem}
+.form--sent p{margin:0;max-width:26rem;line-height:1.5}
+
+/* ---------- Temple pages ---------- */
+.tpage{padding-top:2rem}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1.75rem;font-size:.875rem;color:rgb(var(--av-muted))}
+.crumbs a{color:rgb(var(--av-navy));font-weight:600;text-decoration:none}
+.crumbs a:hover{color:rgb(var(--av-saffron-deep))}
+.crumbs [aria-current]{max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard__title{font-size:clamp(2rem,4.2vw,3.5rem);line-height:1;overflow-wrap:break-word}
+:lang(ta) .tcard__title,:lang(ta) .guide__title,:lang(ta) .heading__title,:lang(ta) .copy__title,:lang(ta) .about__title,:lang(ta) .contact__title{letter-spacing:0;line-height:1.25}
+.tcard__alt{margin:.5rem 0 0;font-family:var(--font-tamil-serif),var(--f-note);font-weight:600;font-size:clamp(1.05rem,1.6vw,1.35rem)}
+.tcard__alt:lang(en){font-family:var(--f-note)}
+.tcard__chips{justify-content:center;margin-top:1rem}
+.tcard__chips span{display:inline-flex;align-items:center;gap:.3rem;font-size:.8125rem;padding:.2rem .7rem}
+.tcard__chips svg{width:.9rem;height:.9rem}
+.tcard__intro-text{text-wrap:pretty}
+@media (min-width:990px){.tcard__chips{justify-content:flex-start}.tcard__intro-text{margin-left:0}}
+.tcard__times{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:.75rem}
+.tcard__times .timing{margin-top:0}
+.tcard__note{margin:0;max-width:40rem;text-align:center;font-size:.875rem;line-height:1.45}
+.tcard__actions .btn svg{width:1.1rem;height:1.1rem}
+
+.tbody{padding-top:2.5rem}
+.tbody__grid{display:grid;gap:1.5rem}
+@media (min-width:990px){.tbody__grid{grid-template-columns:1.55fr 1fr;align-items:start;gap:2rem}}
+.tpaper{padding:clamp(1.5rem,3vw,2.5rem);border-radius:2rem;background:rgb(var(--av-cream));box-shadow:inset 0 0 0 1px rgba(var(--av-navy),.07)}
+.tpaper h2{font-weight:700;font-size:clamp(1.4rem,2vw,1.75rem);letter-spacing:-.02em;margin:0 0 .75rem}
+.tpaper p{margin:0 0 1rem;font-size:1.0625rem;line-height:1.75;color:rgb(var(--av-ink))}
+.tpaper__block+.tpaper__block{margin-top:2rem}
+.tpaper__facts{margin-top:1.5rem;padding-top:1rem;border-top:1px dashed rgba(var(--av-navy),.2)}
+.tpaper__facts p{margin:0 0 .25rem;font-size:.8125rem;color:rgb(var(--av-muted))}
+.tpaper__sources{margin-top:1.5rem}
+.tpaper__sources h2{font-size:1rem}
+.tpaper__sources ul{list-style:none;margin:0;padding:0;display:grid;gap:.4rem;font-size:.875rem}
+.tpaper__sources a{color:rgb(var(--av-saffron-deep));font-weight:600}
+.tpaper__sources span{color:rgb(var(--av-muted))}
+.tbody__aside{display:grid;gap:1.25rem}
+.tbody__aside .tile{min-height:0}
+.tmap{height:22rem;overflow:hidden;border-radius:1.75rem;background:rgb(var(--av-sandal))}
+.tfest a{color:inherit}
+.tstay__rooms{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.tstay__rooms li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem .75rem .75rem 1rem;border-radius:1.25rem;background:rgba(255,255,255,.08)}
+.tstay__rooms b{display:block;font-family:var(--f-head)}
+.tstay__rooms small{display:block;font-size:.8125rem;opacity:.8}
+.tstay__link{display:inline-flex;align-items:center;gap:.4rem;color:rgb(var(--av-saffron));font-weight:600;text-decoration:none}
+.tstay__link svg{width:1rem;height:1rem}
+.tgallery,.tarticles{display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))}
+.tgallery figure{margin:0;padding:.4rem;border-radius:1.25rem;background:#fff;rotate:var(--r,0deg);box-shadow:0 2px 2px rgba(0,0,0,.06),0 18px 30px -18px rgba(var(--av-ink),.45)}
+.tgallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:.9rem}
+.tarticles .place{flex:none}
+
+/* Temples index: planning tiles. */
+.tplan{display:grid;gap:1rem}
+@media (min-width:860px){.tplan{grid-template-columns:repeat(3,1fr)}}
+a.tile{text-decoration:none}
+
+/* On light surfaces (the saffron guide card), the light ghost button reads as the line button. */
+.guide__card .btn-ghost-light{--bg:transparent;--fg:rgb(var(--av-navy));--fill:#fff;--fg-h:rgb(var(--av-navy));box-shadow:inset 0 0 0 1.5px rgba(var(--av-navy),.35)}
+
+/* The guide card's grid must not grow to the circuit tabs' full width on phones. */
+.guide__card{grid-template-columns:minmax(0,1fr)}
+.guide__card>*{min-width:0}
+.gtabs{overflow-x:auto;scrollbar-width:none}
+.gtabs::-webkit-scrollbar{display:none}
+.gtab{flex:none}
+
+/* Phones: long Tamil words must not widen the grids or rail headers. */
+.mates{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:990px){.mates{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mate{min-width:0;overflow-wrap:anywhere}
+.rail-head>*{min-width:0}
+@media (max-width:640px){
+  .rail-head{flex-wrap:wrap;align-items:flex-start}
+  .rail-head .heading{flex:1 1 100%}
+}
+main section,.sec{overflow-wrap:break-word}
+html, body { overflow-x: clip; }

@@ -13,13 +13,13 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /heritage meets serenity/i,
+      /villa homestay near Vaithamanidhi/i,
     );
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.screenshot({ path: info.outputPath("home.png") });
     if (width < 768) {
-      await page.locator('button[aria-controls="mobile-nav"]').click();
-      await page.locator('#mobile-nav a[href="/temples"]').click();
+      await page.locator('button[aria-controls="site-nav"]').click();
+      await page.locator('#site-nav a[href="/temples"]').click();
     } else await page.locator('main a[href="/temples"]').first().click();
     await expect(page).toHaveURL(/\/temples$/);
     for (const path of [
@@ -99,14 +99,14 @@ test("Hero and scroll reveals", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   // The hero shows a real photograph of the property, from the studio's plan.
-  await expect(page.locator(".hero img").first()).toBeVisible();
+  await expect(page.locator(".hero .stage img").first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-motion", /full|lite|calm|frugal/);
   // Sections reveal as they scroll into view, and the content is never left hidden.
-  const story = page.locator("#story [data-reveal]").first();
+  const story = page.locator("#about [data-av-reveal]").first();
   await story.scrollIntoViewIfNeeded();
   await expect(story).toBeVisible();
   await expect
-    .poll(async () => story.evaluate((el) => el.classList.contains("is-in") || !document.documentElement.classList.contains("rv")), { timeout: 10000 })
+    .poll(async () => story.evaluate((el) => el.classList.contains("is-in")), { timeout: 10000 })
     .toBe(true);
   // Inner pages open with a light masthead, not a dark full-screen background.
   await page.goto("/temples");
@@ -222,11 +222,11 @@ test("Guest can request an available room and reach the private booking page", a
     .getByRole("button", { name: "Select", exact: true })
     .first()
     .click();
-  await page.locator('input[autocomplete="name"]').fill("Local Guest");
-  await page.locator('input[autocomplete="email"]').fill("guest@example.test");
-  await page.locator('input[autocomplete="tel"]').fill("9000000000");
+  await page.locator('main input[autocomplete="name"]').fill("Local Guest");
+  await page.locator('main input[autocomplete="email"]').fill("guest@example.test");
+  await page.locator('main input[autocomplete="tel"]').fill("9000000000");
   await page
-    .locator("form")
+    .locator("main form")
     .filter({ has: page.locator('input[autocomplete="name"]') })
     .locator('button[type="submit"]')
     .click();

@@ -1,31 +1,22 @@
-import Link from "next/link";
 import Image from "next/image";
-import { getImageProps } from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { preload } from "react-dom";
-import { ArrowRight, ArrowUpRight, Car, Landmark, Leaf, Mail, MapPin, MessageCircle, Phone, Quote, Route } from "lucide-react";
-import { collections } from "@/lib/collections";
-import { isLocale, localePath, pick, t, type Locale } from "@/lib/i18n";
-import { directionsUrl } from "@/lib/geo";
-import type { PlanSlide } from "@/lib/cinematic/resolve";
-import { cn } from "@/lib/cn";
+import { isLocale, localePath, pick, type Locale } from "@/lib/i18n";
+import { formatINR } from "@/lib/money";
+import { sectionFor } from "@/lib/collections";
 import { siteContext } from "@/server/site";
 import { alternates, lodgingJsonLd, JsonLd } from "@/server/seo";
-import { listPublishedRooms } from "@/server/services/rooms";
-import { galleryItems, listPublicTemples, listPublishedArticles, listPublishedReviews, listUpcomingFestivals, type Temple } from "@/server/services/content";
-import { getCinematicPlan } from "@/server/services/cinematic";
-import { destinationItem, festivalSlide, propertyPoint, roomCard } from "@/server/view-models";
-import { RoomCard } from "@/components/site/RoomCard";
-import { SacredDestinations } from "@/components/site/SacredDestinations";
-import { FestivalCarousel } from "@/components/site/FestivalCarousel";
-import { Gallery } from "@/components/site/Gallery";
-import { ArticleCard } from "@/components/site/ArticleCard";
-import { Container, Ornament, SectionHeading } from "@/components/site/Section";
-import { Reveal, SplitWords } from "@/components/site/Reveal";
-import { HeroExperience } from "@/components/cinematic/HeroExperience";
-import { ChapterRail } from "@/components/cinematic/ScrollProgressIndicator";
-import { CinematicCard } from "@/components/cinematic/CinematicCard";
-import { ParallaxImage } from "@/components/cinematic/ParallaxImage";
+import { amenityLabel, listPublishedRooms } from "@/server/services/rooms";
+import { listPublicTemples, listPublishedArticles, listPublishedReviews, listUpcomingFestivals } from "@/server/services/content";
+import { festivalSlide } from "@/server/view-models";
+import { Icon } from "@/components/av/Icons";
+import { avCopy, fill, waLink } from "@/components/av/copy";
+import { HeroStage, type HeroSlide } from "@/components/av/HeroStage";
+import { TempleGuide } from "@/components/av/TempleGuide";
+import { Rail } from "@/components/av/Rail";
+import { EnquiryForm } from "@/components/av/EnquiryForm";
+import { buildGuide, clock, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
+import { GALLERY_MEDIA, HERO_MEDIA, MARQUEE_MEDIA, MATES_MEDIA, PLACE_COLORS, PLACES_MEDIA, ROOM_COLORS } from "@/components/av/media";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -34,520 +25,553 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">) {
 
 export const dynamic = "force-dynamic";
 
-/** Start the opening photograph downloading before the browser reaches it (it is the LCP element). */
-function preloadOpening(slide: PlanSlide | undefined) {
-  if (!slide) return;
-  const sizes = "(min-width: 1024px) 55vw, 100vw";
-  const { props } = getImageProps({ src: slide.src, alt: "", fill: true, sizes });
-  preload(props.src, { as: "image", imageSrcSet: props.srcSet, imageSizes: sizes, fetchPriority: "high" });
+function Heading({ eyebrow, title, em, text, id }: { eyebrow: string; title: string; em: string; text?: string; id?: string }) {
+  return (
+    <div className="heading" data-av-reveal>
+      <span className="heading__eyebrow">{eyebrow}</span>
+      <h2 className="heading__title" id={id}>
+        {title} <em>{em}</em>
+      </h2>
+      {text && <p className="heading__text">{text}</p>}
+    </div>
+  );
 }
-
-/** Genuine photographs of places around Thirukolur for the guide collections. */
-const COLLECTION_IMAGES: Record<keyof typeof collections, string> = {
-  "pilgrimage-guides": "/images/nearby/papanasam.jpg",
-  "travel-guides": "/images/nearby/vallanadu.jpg",
-  destinations: "/images/nearby/kazhugumalai.jpg",
-};
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const locale: Locale = lang;
+  const ta = locale === "ta";
   const { settings, dict } = await siteContext(locale);
-  const [rooms, temples, festivals, articles, reviews, gallery, plan] = await Promise.all([
+  const [rooms, temples, reviews, articles, festivals] = await Promise.all([
     listPublishedRooms(),
     listPublicTemples(),
+    listPublishedReviews(12),
+    listPublishedArticles({ limit: 6 }),
     listUpcomingFestivals(8),
-    listPublishedArticles({ limit: 3 }),
-    listPublishedReviews(6),
-    galleryItems(),
-    getCinematicPlan(),
   ]);
-  preloadOpening(plan.hero.slides[0]);
+  const c = avCopy(locale);
+  const p = (path: string) => localePath(locale, path);
+  const contact = settings.contact;
+  const whatsapp = contact.whatsapp || contact.phones[0] || "";
+  const callPhone = contact.phones[1] ?? contact.phones[0] ?? "";
+  const checkIn = clock(settings.booking.check_in_time);
+  const checkOut = clock(settings.booking.check_out_time);
+  const inr = (paise: number) => formatINR(paise, locale);
+  const minPrice = rooms.length ? Math.min(...rooms.map((r) => r.base_price_paise)) : 0;
+  const villa = rooms.find((r) => r.max_occupancy > 2) ?? rooms[0];
 
-  const C = dict.cinematic;
-  const H = dict.heritage;
-  const property = propertyPoint(settings);
-  const p = settings.property;
-  const nearby = temples.slice(0, 9);
-  const inCircuit = (key: string) => temples.filter((x) => x.category === key || x.circuits?.includes(key));
-  const navaTirupati = inCircuit("nava_tirupati");
-  const navaKailasam = inCircuit("nava_kailayam");
-  const experienceIcons = [Leaf, Landmark, Route, Car];
-  const ta = locale === "ta";
-  const storyImage = plan.story.slides[0]?.src ?? "/images/property/courtyard-1.jpeg";
+  // Hero: the client's five slides, with prices from the live rates.
+  const heroTargets: HeroSlide["cta"][] = [
+    { label: c.hero.slides[0].cta, href: "#stays" },
+    { label: c.hero.slides[1].cta, open: villa?.slug ?? "gallery" },
+    { label: c.hero.slides[2].cta, href: "#temples" },
+    { label: c.hero.slides[3].cta, href: "#temples" },
+    { label: c.hero.slides[4].cta, href: "#nearby" },
+  ];
+  const slides: HeroSlide[] = c.hero.slides.map((s, i) => ({
+    ...s,
+    tag: fill(s.tag, { minPrice: inr(minPrice), villaPrice: villa ? inr(villa.base_price_paise) : "" }),
+    scene: HERO_MEDIA[i][0],
+    sticker: HERO_MEDIA[i][1],
+    cta: heroTargets[i],
+  }));
 
-  const chapters = [
-    { id: "story", label: C.chapters.story, show: true },
-    { id: "heritage", label: H.chapters.heritage, show: true },
-    { id: "sacred-destinations", label: C.chapters.temples, show: nearby.length > 0 },
-    { id: "nava-tirupati", label: H.chapters.navaTirupati, show: true },
-    { id: "nava-kailasam", label: H.chapters.navaKailasam, show: true },
-    { id: "destinations", label: H.chapters.destinations, show: true },
-    { id: "festivals", label: C.chapters.festivals, show: festivals.length > 0 },
-    { id: "stay", label: C.chapters.accommodation, show: rooms.length > 0 },
-    { id: "journal", label: C.chapters.journal, show: articles.length > 0 },
-    { id: "gallery", label: C.chapters.gallery, show: gallery.length > 0 || reviews.length > 0 },
-    { id: "contact", label: C.chapters.contact, show: true },
-  ].filter((c) => c.show);
+  const guide = buildGuide(temples, locale);
+  const home = temples.find((t) => isHomeTemple(t));
+  const homeTimes = home ? templeTimes(home) : { am: null, pm: null };
 
-  // Sections alternate white and ash in the order they appear.
-  const surface = (id: string) => (chapters.findIndex((c) => c.id === id) % 2 === 0 ? "surface-white" : "surface-ash");
+  const payment = settings.payment;
+  const advanceAnswer =
+    payment.mode === "online_advance" && payment.advance_percent > 0
+      ? c.faq.items[0][1].replace("30%", `${payment.advance_percent}%`)
+      : payment.mode === "pay_at_property" || payment.mode === "manual"
+        ? ta
+          ? "முன்பணம் தேவையில்லை. செக்-இன் போது வளாகத்தில் செலுத்தலாம்."
+          : "No advance payment is needed. You pay at the property at check-in."
+        : ta
+          ? "முழுத் தொகையையும் ஆன்லைனில் செலுத்தி முன்பதிவை உறுதிசெய்யலாம்."
+          : "Your booking is confirmed when the full amount is paid online."
+  ;
+  const cancellation = (ta && settings.cancellation.summary_ta) || settings.cancellation.summary_en;
+  const faqs = c.faq.items.map(([q, a], i) => [q, i === 0 ? advanceAnswer : fill(a, { checkIn, checkOut, cancellation })] as const);
+  const rules = (ta && settings.house_rules.items_ta.length ? settings.house_rules.items_ta : settings.house_rules.items_en) ?? [];
+  const average = reviews.length ? reviews.reduce((n, r) => n + (r.rating ?? 5), 0) / reviews.length : 0;
+  const googleUrl = reviews.find((r) => r.source === "google" && r.source_url)?.source_url ?? settings.property.google_maps_url;
+  const address = [settings.property.address_line, settings.property.locality, `${settings.property.region} ${settings.property.postal_code}`].filter(Boolean).join(", ");
+  const mapQuery = encodeURIComponent(`${settings.property.name} ${settings.property.locality}`);
 
   return (
     <>
       <JsonLd data={await lodgingJsonLd(locale, rooms)} />
-      <ChapterRail chapters={chapters.map(({ id, label }) => ({ id, label }))} label={C.chaptersLabel} />
 
-      {/* 1 — Hero */}
-      <HeroExperience
-        lang={locale}
-        nextId="story"
-        copy={{
-          kicker: dict.hero.eyebrow,
-          headline: C.heroHeadline,
-          accentWords: ta ? 0 : 1,
-          sub: C.heroSub,
-          primary: { label: C.heroPrimary, href: localePath(locale, "/temples") },
-          secondary: { label: C.heroSecondary, href: localePath(locale, "/accommodation") },
-          scroll: dict.hero.scroll,
-          facts: [
-            { value: "2", label: dict.intro.stat1 },
-            { value: "9", label: dict.intro.stat2 },
-            { value: settings.booking.check_in_time, label: dict.intro.stat3 },
-          ],
-        }}
-      />
+      <HeroStage slides={slides} h1={c.hero.h1} ring={c.hero.ring} label={c.hero.label} prev={c.hero.prev} next={c.hero.next} whatsappHref={waLink(whatsapp, c.hero.whatsappMsg)} />
 
-      {/* 2 — Introduction: the house */}
-      <section id="story" className={cn("cine-chapter scroll-mt-20", surface("story"))}>
-        <span id="about" className="absolute -top-20" aria-hidden="true" />
-        <Container className="grid items-center gap-14 lg:grid-cols-12 lg:gap-20">
-          <div className="relative lg:col-span-6">
-            <Reveal variant="mask">
-              <ParallaxImage src={storyImage} alt={ta ? "அனந்த விஹாரா முற்றம்" : "The courtyard at Ananta Vihara"} sizes="(min-width:1024px) 45vw, 100vw" className="aspect-[4/5] shadow-[var(--shadow-cinema)]" />
-            </Reveal>
-            <Reveal variant="wipe-right" delay={0.3} className="absolute -right-4 -bottom-10 hidden w-[42%] border-[8px] border-white shadow-[var(--shadow-lift)] md:block">
-              <ParallaxImage src="/images/property/villa-bedroom-1.jpeg" alt={ta ? "வில்லாவின் படுக்கையறை" : "A bedroom in the Villa"} sizes="25vw" strength={8} className="aspect-[3/4]" />
-            </Reveal>
-          </div>
-          <div className="lg:col-span-5 lg:col-start-8">
-            <SectionHeading eyebrow={dict.intro.eyebrow} title={dict.intro.title} />
-            <Reveal delay={0.15} className="mt-8">
-              <p className="type-lead">{dict.intro.body1}</p>
-              <p className="mt-5 leading-[1.85] text-stone">{dict.intro.body2}</p>
-            </Reveal>
-            <Reveal delay={0.25} className="mt-9">
-              <Link href={localePath(locale, "/accommodation")} className="btn btn-ghost">
-                {dict.nav.stay} <ArrowRight size={16} aria-hidden />
-              </Link>
-            </Reveal>
-          </div>
-        </Container>
-      </section>
-
-      {/* 3 — Heritage and spiritual location */}
-      <section id="heritage" className={cn("cine-chapter scroll-mt-20", surface("heritage"))}>
-        <Container>
-          <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-            <div className="lg:col-span-6">
-              <SectionHeading eyebrow={H.locationEyebrow} title={H.locationTitle} intro={H.locationBody} />
-            </div>
-            <Reveal delay={0.2} className="grid grid-cols-3 gap-6 self-end lg:col-span-5 lg:col-start-8">
-              {[
-                ["2", dict.intro.stat1],
-                ["9", dict.intro.stat2],
-                [settings.booking.check_in_time, dict.intro.stat3],
-              ].map(([n, label]) => (
-                <div key={label} className="cine-stat">
-                  <p className="font-display text-[clamp(2.2rem,1.7rem+1.6vw,3.25rem)] leading-none text-forest">{n}</p>
-                  <p className="mt-2 text-xs leading-snug font-bold text-stone">{label}</p>
-                </div>
-              ))}
-            </Reveal>
-          </div>
-          <div id="experiences" className="mt-16 grid scroll-mt-28 gap-px overflow-hidden border border-mist bg-mist sm:grid-cols-2 lg:grid-cols-4">
-            {dict.experiences.items.map((it, i) => {
-              const Icon = experienceIcons[i % experienceIcons.length];
-              return (
-                <Reveal key={it.title} delay={i * 0.08} className="group bg-white p-8 transition-colors duration-700 hover:bg-ash md:p-9">
-                  <Icon className="text-gold transition-transform duration-700 group-hover:-translate-y-1" size={28} strokeWidth={1.2} />
-                  <h3 className="type-card mt-7">{it.title}</h3>
-                  <p className="mt-3 text-[0.95rem] leading-relaxed text-stone">{it.body}</p>
-                </Reveal>
-              );
-            })}
-          </div>
-        </Container>
-      </section>
-
-      {/* 4 — Nearby temple highlights (verified temples only) */}
-      {nearby.length > 0 && (
-        <section id="sacred-destinations" className={cn("cine-chapter scroll-mt-20", surface("sacred-destinations"))}>
-          <Container>
-            <div className="flex flex-wrap items-end justify-between gap-8">
-              <SectionHeading eyebrow={dict.temples.eyebrow} title={dict.temples.title} intro={dict.temples.intro} />
-              <Reveal>
-                <Link href={localePath(locale, "/temples")} className="btn btn-ghost">
-                  {dict.temples.all} <ArrowRight size={16} aria-hidden />
-                </Link>
-              </Reveal>
-            </div>
-            <Reveal variant="curtain" className="paper mt-14 border border-mist p-4 sm:p-6 md:p-9">
-              <SacredDestinations
-                items={nearby.map((x) => destinationItem(x, settings, dict, locale))}
-                property={property}
-                labels={{ explore: dict.temples.explore, directions: dict.temples.directions, mapUnavailable: dict.temples.mapUnavailable, demo: dict.common.demo }}
-              />
-            </Reveal>
-          </Container>
-        </section>
-      )}
-
-      {/* 5 — Nava Tirupati */}
-      <CircuitSection
-        id="nava-tirupati"
-        className={surface("nava-tirupati")}
-        numeral="IX"
-        eyebrow={H.chapters.navaTirupati}
-        title={H.navaTirupatiTitle}
-        body={H.navaTirupatiBody}
-        temples={navaTirupati}
-        locale={locale}
-        labels={{ list: H.listTitle, empty: H.listEmpty, cta: H.navaTirupatiCta, guide: H.circuitGuide }}
-        href={localePath(locale, "/temples?circuit=nava_tirupati")}
-        guideHref={localePath(locale, "/pilgrimage-guides")}
-      />
-
-      {/* 6 — Nava Kailasam */}
-      <CircuitSection
-        id="nava-kailasam"
-        className={surface("nava-kailasam")}
-        numeral="IX"
-        eyebrow={H.chapters.navaKailasam}
-        title={H.navaKailasamTitle}
-        body={H.navaKailasamBody}
-        temples={navaKailasam}
-        locale={locale}
-        labels={{ list: H.listTitle, empty: H.listEmpty, cta: H.navaKailasamCta, guide: H.circuitGuide }}
-        href={localePath(locale, "/temples?circuit=nava_kailayam")}
-        guideHref={localePath(locale, "/pilgrimage-guides")}
-        mirrored
-      />
-
-      {/* 7 — Nearby attractions, guides and the planner */}
-      <section id="destinations" className={cn("cine-chapter scroll-mt-20", surface("destinations"))}>
-        <Container>
-          <SectionHeading eyebrow={H.chapters.destinations} title={H.destinationsTitle} intro={H.destinationsIntro} />
-          <nav aria-label={ta ? "வழிகாட்டிகள்" : "Explore guides"} className="mt-14 grid gap-6 md:grid-cols-3">
-            {(Object.keys(collections) as Array<keyof typeof collections>).map((key, i) => {
-              const c = collections[key];
-              return (
-                <Reveal key={key} variant={i === 1 ? "mask" : i === 0 ? "wipe-left" : "wipe-right"} delay={i * 0.1} className="h-full">
-                  <CinematicCard
-                    href={localePath(locale, `/${key}`)}
-                    title={c[locale]}
-                    eyebrow={String(i + 1).padStart(2, "0")}
-                    summary={c.description[locale]}
-                    cta={C.readGuides}
-                    image={{ src: COLLECTION_IMAGES[key], alt: "" }}
-                    aspect="aspect-[16/11]"
-                    surface="paper"
-                    className="h-full"
-                  />
-                </Reveal>
-              );
-            })}
-          </nav>
-          <Reveal className="glass-panel mt-6 flex flex-col items-start justify-between gap-6 p-7 md:flex-row md:items-center md:p-9">
-            <div className="max-w-2xl">
-              <h3 className="type-card">{C.plannerTitle}</h3>
-              <p className="mt-3 text-[0.98rem] leading-relaxed text-stone">{C.plannerBody}</p>
-            </div>
-            <Link href={localePath(locale, "/journey-planner")} className="btn btn-gold shrink-0">
-              <Route size={17} aria-hidden /> {C.plannerCta}
-            </Link>
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* 8 — Festivals (real calendar entries only) */}
-      {festivals.length > 0 && (
-        <section id="festivals" className={cn("cine-chapter scroll-mt-20", surface("festivals"))}>
-          <Container>
-            <div className="flex flex-wrap items-end justify-between gap-8">
-              <SectionHeading eyebrow={dict.festivals.eyebrow} title={dict.festivals.title} intro={dict.festivals.intro} />
-              <Reveal>
-                <Link href={localePath(locale, "/festivals")} className="btn btn-ghost">
-                  {dict.festivals.viewAll} <ArrowRight size={16} aria-hidden />
-                </Link>
-              </Reveal>
-            </div>
-            <Reveal className="mt-12">
-              <FestivalCarousel slides={festivals.map((f) => festivalSlide(f, locale, dict))} labels={{ details: dict.festivals.details, prev: dict.gallery.prev, next: dict.gallery.next, demo: dict.common.demo }} />
-            </Reveal>
-          </Container>
-        </section>
-      )}
-
-      {/* 9 — Accommodation */}
-      {rooms.length > 0 && (
-        <section id="stay" className={cn("cine-chapter scroll-mt-20", surface("stay"))}>
-          <Container>
-            <div className="flex flex-wrap items-end justify-between gap-8">
-              <SectionHeading eyebrow={dict.rooms.eyebrow} title={dict.rooms.title} />
-              <Reveal>
-                <Link href={localePath(locale, "/accommodation")} className="btn btn-ghost">
-                  {dict.nav.stay} <ArrowRight size={16} aria-hidden />
-                </Link>
-              </Reveal>
-            </div>
-            <div className="mt-14 grid gap-8 md:grid-cols-2 md:gap-10">
-              {rooms.map((r, i) => (
-                <Reveal key={r.id} variant={i % 2 ? "wipe-right" : "wipe-left"} delay={i * 0.12}>
-                  <RoomCard
-                    room={roomCard(r, locale)}
-                    href={localePath(locale, `/rooms/${r.slug}`)}
-                    bookHref={`${localePath(locale, "/book")}?room=${r.slug}`}
-                    labels={{ from: dict.rooms.from, perNight: dict.rooms.perNight, guests: t(dict.rooms.guests, { n: r.max_occupancy }), view: dict.rooms.view, check: dict.rooms.check }}
-                  />
-                </Reveal>
+      <div className="marquee" aria-hidden="true">
+        <div className="marquee__track">
+          {[0, 1].map((g) => (
+            <div className="marquee__group" key={g}>
+              {c.marquee.map((w, i) => (
+                <span key={w} style={{ display: "contents" }}>
+                  <span className="marquee__word" dangerouslySetInnerHTML={{ __html: w }} />
+                  <Image className="marquee__dot" style={{ ["--r" as string]: `${i % 2 ? 6 : -6}deg` }} src={MARQUEE_MEDIA[i]} alt="" width={96} height={96} sizes="96px" />
+                </span>
               ))}
             </div>
-          </Container>
-        </section>
-      )}
+          ))}
+        </div>
+      </div>
 
-      {/* 10 — Latest travel articles */}
-      {articles.length > 0 && (
-        <section id="journal" className={cn("cine-chapter scroll-mt-20", surface("journal"))}>
-          <Container>
-            <div className="flex flex-wrap items-end justify-between gap-8">
-              <SectionHeading eyebrow={dict.journal.eyebrow} title={dict.journal.title} />
-              <Reveal>
-                <Link href={localePath(locale, "/journal")} className="btn btn-ghost">
-                  {dict.journal.all} <ArrowRight size={16} aria-hidden />
-                </Link>
-              </Reveal>
+      {/* About */}
+      <section className="section" id="about">
+        <div className="wrap about">
+          <div className="about__art" data-av-reveal>
+            <div className="about__photo">
+              <Image src="/images/property/terrace-1.webp" alt={c.about.photoAlt} width={640} height={800} sizes="(min-width: 990px) 40vw, 100vw" />
             </div>
-            <div className="mt-14 grid gap-6 md:grid-cols-3">
-              {articles.map((a, i) => (
-                <Reveal key={a.id} delay={i * 0.1} className="h-full">
-                  <ArticleCard a={a} locale={locale} dict={dict} surface="paper" />
-                </Reveal>
-              ))}
+            <div className="about__mini">
+              <Image src="/images/property/villa-room-a.webp" alt="" width={320} height={320} sizes="240px" />
             </div>
-          </Container>
-        </section>
-      )}
-
-      {/* 11 — Gallery and verified guest reviews */}
-      {(gallery.length > 0 || reviews.length > 0) && (
-        <section id="gallery" className={cn("cine-chapter scroll-mt-20", surface("gallery"))}>
-          <Container>
-            {gallery.length > 0 && (
-              <>
-                <SectionHeading eyebrow={dict.gallery.eyebrow} title={dict.gallery.title} />
-                <Reveal variant="fade" className="mt-14">
-                  <Gallery items={gallery.slice(0, 12)} labels={dict.gallery} />
-                </Reveal>
-              </>
-            )}
-            {reviews.length > 0 && (
-              <div className={gallery.length > 0 ? "mt-28" : undefined}>
-                <SectionHeading eyebrow={dict.reviews.eyebrow} title={dict.reviews.title} align="center" />
-                <div className="mt-14 grid gap-6 md:grid-cols-3">
-                  {reviews.slice(0, 3).map((r, i) => (
-                    <Reveal key={r.id} delay={i * 0.1} as="article" className="glass-panel flex flex-col p-8 md:p-9">
-                      <Quote className="text-gold" size={26} strokeWidth={1.2} aria-hidden />
-                      <blockquote className="mt-6 flex-1 font-display text-[1.35rem] leading-snug text-forest italic">{r.body}</blockquote>
-                      <footer className="mt-8 border-t border-mist pt-5 text-sm">
-                        <p className="font-bold">{r.guest_name}</p>
-                        <p className="text-stone">
-                          {t(dict.reviews.source, { source: r.source === "google" ? "Google" : r.source === "airbnb" ? "Airbnb" : "Ananta Vihara" })}
-                          {r.rating ? ` · ${"★".repeat(r.rating)}` : ""}
-                        </p>
-                      </footer>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Container>
-        </section>
-      )}
-
-      {/* 12 — Location and contact */}
-      <section id="contact" className={cn("cine-chapter scroll-mt-20", surface("contact"))}>
-        <Container className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+            <span className="about__note">{c.about.note}</span>
+          </div>
           <div>
-            <SectionHeading eyebrow={dict.location.eyebrow} title={dict.location.title} />
-            <Reveal delay={0.1} className="mt-10 space-y-8">
-              <div>
-                <p className="eyebrow mb-2">{dict.location.address}</p>
-                <p className="flex gap-2 text-[1.05rem] leading-relaxed">
-                  <MapPin className="mt-1 shrink-0 text-gold" size={18} aria-hidden />
-                  {p.address_line}, {p.locality}, {p.region} – {p.postal_code}
-                </p>
-              </div>
-              <div>
-                <p className="eyebrow mb-2">{dict.location.transport}</p>
-                <ul className="space-y-2 text-[0.98rem] text-stone">
-                  {dict.location.transportItems.map((x) => (
-                    <li key={x} className="flex gap-3">
-                      <span className="mt-[0.7em] h-px w-3 shrink-0 bg-gold" aria-hidden="true" />
-                      {x}
+            <p className="about__eyebrow" data-av-reveal>{c.about.eyebrow}</p>
+            <h2 className="about__title" data-av-reveal style={{ ["--i" as string]: 1 }}>
+              {c.about.title} <em>{c.about.titleEm}</em>
+            </h2>
+            <p className="about__text" data-av-reveal style={{ ["--i" as string]: 2 }}>{c.about.text1}</p>
+            <p className="about__text" data-av-reveal style={{ ["--i" as string]: 3 }}>{c.about.text2}</p>
+            {(homeTimes.am || homeTimes.pm) && (
+              <Link className="timing" href={home ? p(`/temples/${home.slug}`) : p("/temples")} data-av-reveal style={{ ["--i" as string]: 4 }}>
+                <i>
+                  <Icon id="i-lamp" />
+                </i>
+                {homeTimes.am && (
+                  <div>
+                    <small>{c.about.morning}</small>
+                    <b>{homeTimes.am}</b>
+                  </div>
+                )}
+                {homeTimes.am && homeTimes.pm && <span className="timing__sep" />}
+                {homeTimes.pm && (
+                  <div>
+                    <small>{c.about.evening}</small>
+                    <b>{homeTimes.pm}</b>
+                  </div>
+                )}
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Stays */}
+      <section className="section" id="stays" style={{ paddingTop: "1.5rem" }}>
+        <div className="wrap">
+          <Heading eyebrow={c.stays.eyebrow} title={c.stays.title} em={c.stays.titleEm} text={c.stays.text} />
+          <div className="stays">
+            {rooms.map((r, i) => {
+              const name = pick(r, "name", locale);
+              const flag = r.max_occupancy > 2 ? c.stays.flags[0] : r.max_occupancy === 2 ? c.stays.flags[1] : c.stays.flags[2];
+              return (
+                <article key={r.id} className="stay" style={{ ["--c" as string]: ROOM_COLORS[i % ROOM_COLORS.length], ["--i" as string]: i }} data-av-reveal>
+                  <button className="stay__media" type="button" data-open={r.slug} aria-label={fill(c.stays.viewPhotos, { room: name })}>
+                    <span className="stay__flag">{flag}</span>
+                    {r.images.slice(0, 3).map((img) => (
+                      <span className="ph" key={img.id}>
+                        <Image src={img.url} alt="" width={600} height={600} sizes="(min-width: 990px) 30vw, 60vw" />
+                      </span>
+                    ))}
+                    <span className="stay__count">
+                      <Icon id="i-photo" />
+                      {fill(c.stays.photos, { n: r.images.length })}
+                    </span>
+                  </button>
+                  <div className="stay__body">
+                    <div className="stay__top">
+                      <div>
+                        <h3 className="stay__name">
+                          <Link href={p(`/rooms/${r.slug}`)}>{name}</Link>
+                        </h3>
+                        <p className="stay__line">{pick(r, "summary", locale)}</p>
+                      </div>
+                      <span className="price">
+                        <small>{c.stays.from}</small>
+                        {inr(r.base_price_paise)}
+                        <span> {c.stays.night}</span>
+                      </span>
+                    </div>
+                    <ul className="specs">
+                      <li>
+                        <i>
+                          <Icon id="i-users" />
+                        </i>
+                        {fill(c.stays.guests, { n: r.max_occupancy })}
+                      </li>
+                      {pick(r, "bed_configuration", locale) && (
+                        <li>
+                          <i>
+                            <Icon id="i-bed" />
+                          </i>
+                          {pick(r, "bed_configuration", locale)}
+                        </li>
+                      )}
+                    </ul>
+                    <ul className="feat">
+                      {r.amenities.slice(0, 6).map((a) => (
+                        <li key={a}>{amenityLabel(a, locale)}</li>
+                      ))}
+                    </ul>
+                    <div className="stay__ctas">
+                      <span className="book-pair">
+                        <a className="wa-dot" href={waLink(whatsapp, fill(c.stays.askMsg, { room: name }))} target="_blank" rel="noopener" aria-label={fill(c.stays.ask, { room: name })}>
+                          <Icon id="i-wa" />
+                        </a>
+                        <button className="btn btn--saffron" type="button" data-book={r.slug}>
+                          {c.stays.book}
+                        </button>
+                      </span>
+                      <button className="btn btn--line" type="button" data-open={r.slug}>
+                        {c.stays.seePhotos}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <ul className="mates">
+            {c.mates.map((m, i) => (
+              <li key={m.title} data-av-reveal="pop" style={{ ["--i" as string]: i }}>
+                <article
+                  className="mate"
+                  style={{
+                    ["--c" as string]: ["rgb(var(--av-saffron))", "rgb(var(--av-mist))", "rgb(var(--av-lotus))", "rgb(var(--av-sandal))"][i],
+                    ...(i === 2 ? { ["--ci" as string]: "rgb(var(--av-maroon))" } : {}),
+                    ["--d" as string]: `${-0.6 * i}s`,
+                  }}
+                >
+                  <span className="mate__art">
+                    <Image src={MATES_MEDIA[i]} alt="" width={240} height={240} sizes="160px" />
+                  </span>
+                  <h3 className="mate__title">{m.title}</h3>
+                  <p className="mate__text">{m.text}</p>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Temple guide */}
+      {guide.length > 0 && (
+        <section className="section guide" id="temples">
+          <div className="wrap">
+            <TempleGuide circuits={guide} copy={c.guide} planHref={waLink(whatsapp, c.guide.planMsg)} />
+            <p className="guide__all">
+              <Link className="btn btn--line" href={p("/temples")}>
+                {c.guide.allTemples}
+                <Icon id="i-arrow" />
+              </Link>
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* Amenities */}
+      <section className="section" id="amenities" style={{ paddingTop: "1.5rem" }}>
+        <div className="wrap">
+          <Heading eyebrow={c.amenities.eyebrow} title={c.amenities.title} em={c.amenities.titleEm} />
+          <div className="bento">
+            {c.amenities.tiles.map((tile, i) => (
+              <article key={tile.title} className={`tile ${["tile--mist", "tile--saffron", "tile--navy"][i]}`} data-tilt data-av-reveal style={{ ["--i" as string]: i }}>
+                <div className="tile__top">
+                  <span className="tile__icon">
+                    <Icon id={(["i-bed", "i-home", "i-chat"] as const)[i]} />
+                  </span>
+                  <h3 className="tile__title">{tile.title}</h3>
+                </div>
+                <ul className="tile__list tile__body">
+                  {tile.items.map(([b, s]) => (
+                    <li key={b}>
+                      <Icon id="i-check" />
+                      <b>{b}</b>
+                      <span>{s}</span>
                     </li>
                   ))}
                 </ul>
+              </article>
+            ))}
+            <article className="tile tile--lotus tile--wide" data-tilt data-av-reveal style={{ ["--i" as string]: 3 }}>
+              <div className="tile__top">
+                <span className="tile__icon">
+                  <Icon id="i-tree" />
+                </span>
+                <h3 className="tile__title">{c.amenities.backyardTitle}</h3>
               </div>
-              <div className="flex flex-wrap gap-3">
-                <a className="btn btn-gold" href={p.google_maps_url || directionsUrl(property)} target="_blank" rel="noopener noreferrer">
-                  {dict.location.directions}
-                </a>
-                <a className="btn btn-ghost" href={`tel:${settings.contact.phones[0]?.replace(/\s/g, "")}`}>
-                  <Phone size={15} aria-hidden />
-                  {dict.location.call}
-                </a>
-                <a className="btn btn-ghost" href={settings.contact.whatsapp_url} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle size={15} aria-hidden />
-                  {dict.location.whatsapp}
-                </a>
-                <a className="btn btn-ghost" href={`mailto:${settings.contact.email}`}>
-                  <Mail size={15} aria-hidden />
-                  {dict.location.email}
-                </a>
+              <p className="tile__text tile__body">{c.amenities.backyardText}</p>
+            </article>
+            <article className="tile" data-tilt data-av-reveal style={{ ["--i" as string]: 4 }}>
+              <div className="tile__top">
+                <span className="tile__icon">
+                  <Icon id="i-temple" />
+                </span>
+                <h3 className="tile__title">{c.amenities.closestTitle}</h3>
               </div>
-            </Reveal>
+              <p className="tile__text tile__body">{c.amenities.closestText}</p>
+            </article>
           </div>
-          <Reveal variant="curtain" className="relative min-h-[420px] overflow-hidden border border-mist bg-ash">
-            {/* Keyless Google Maps embed by address; swap for the Maps Embed API once a key is approved. */}
-            <iframe
-              title="Map showing Ananta Vihara"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(`${p.name}, ${p.locality}, ${p.region} ${p.postal_code}`)}&output=embed`}
-              className="absolute inset-0 h-full w-full border-0 grayscale-[45%]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </Reveal>
-        </Container>
+        </div>
       </section>
 
-      {/* 13 — Booking invitation */}
-      <section id="book" className="motif-lattice relative border-t border-mist bg-ash py-[clamp(5rem,12vh,8rem)] text-center">
-        <Container>
-          <Reveal variant="fade">
-            <Ornament className="mx-auto" />
-            <p className="eyebrow mt-8">{H.bookEyebrow}</p>
-          </Reveal>
-          <Reveal variant="words" delay={0.05}>
-            <h2 className="type-section mx-auto mt-5 max-w-4xl">
-              <SplitWords text={dict.finalCta.title} />
-            </h2>
-          </Reveal>
-          <Reveal delay={0.2}>
-            <p className="section-intro mx-auto mt-6 max-w-2xl">{H.bookBody}</p>
-            <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <Link href={localePath(locale, "/book")} className="btn btn-gold btn-lg">
-                {dict.finalCta.cta}
+      {/* Nearby */}
+      <section className="section" id="nearby" style={{ paddingTop: "1.5rem" }}>
+        <div className="wrap">
+          <Rail head={<Heading eyebrow={c.nearby.eyebrow} title={c.nearby.title} em={c.nearby.titleEm} />} prev={c.nearby.prev} next={c.nearby.next} arrowStyle={{ background: "rgb(var(--av-sandal))" }}>
+            {c.nearby.places.map((pl, i) => (
+              <Link key={pl.name} className="place" href={p("/destinations")} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
+                <span className="place__img">
+                  <Image src={PLACES_MEDIA[i]} alt={pl.name} width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
+                </span>
+                <span className="place__tag">{pl.tag}</span>
+                <h3 className="place__name">{pl.name}</h3>
+                <p className="place__text">{pl.text}</p>
+                <span className="place__link">
+                  {c.nearby.read} <Icon id="i-arrow" />
+                </span>
               </Link>
-              <Link href={localePath(locale, "/contact")} className="btn btn-ghost btn-lg">
-                {H.contactCta}
-              </Link>
+            ))}
+          </Rail>
+        </div>
+        <div className="strip" aria-label={c.nearby.gallery}>
+          <div className="strip__track">
+            {[0, 1].map((g) => (
+              <div className="strip__group" key={g} aria-hidden={g === 1}>
+                {GALLERY_MEDIA.map((src, i) => (
+                  <button key={src} type="button" data-open="gallery" data-start={i} style={{ ["--r" as string]: `${i % 2 ? 1.5 : -1.5}deg` }} aria-label={fill(c.nearby.openPhoto, { n: i + 1 })} tabIndex={g === 1 ? -1 : 0}>
+                    <Image src={src} alt="" width={320} height={240} sizes="320px" />
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Upcoming festivals (only when the calendar has them) */}
+      {festivals.length > 0 && (
+        <section className="section" id="festivals" style={{ paddingTop: "1.5rem" }}>
+          <div className="wrap">
+            <Rail head={<Heading eyebrow={dict.nav.festivals} title={ta ? "வரவிருக்கும்" : "Upcoming"} em={ta ? "திருவிழாக்கள்" : "festivals"} />} prev={c.nearby.prev} next={c.nearby.next} arrowStyle={{ background: "rgb(var(--av-sandal))" }}>
+              {festivals.map((f, i) => {
+                const s = festivalSlide(f, locale, dict);
+                return (
+                  <Link key={s.id} className="place" href={s.href} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
+                    <span className="place__img">
+                      <Image src={s.image ?? "/images/temples/temple-festival.webp"} alt="" width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
+                    </span>
+                    <span className="place__tag">{s.dateLabel}</span>
+                    <h3 className="place__name">{s.name}</h3>
+                    <p className="place__text">{s.temple || s.summary}</p>
+                    <span className="place__link">
+                      {ta ? "விவரம்" : "Festival details"} <Icon id="i-arrow" />
+                    </span>
+                  </Link>
+                );
+              })}
+            </Rail>
+          </div>
+        </section>
+      )}
+
+      {/* Reviews */}
+      {reviews.length > 0 && (
+        <section className="section reviews" id="reviews">
+          <div className="wrap">
+            <Rail
+              head={<Heading eyebrow={c.reviews.eyebrow} title={c.reviews.title} em={c.reviews.titleEm} />}
+              side={
+                <a className="gbadge" href={googleUrl} target="_blank" rel="noopener" data-av-reveal="pop">
+                  <b>{average.toFixed(1)}</b>
+                  <span>
+                    <span className="stars">★★★★★</span>
+                    <small>{c.reviews.badge}</small>
+                  </span>
+                </a>
+              }
+              prev={c.nearby.prev}
+              next={c.nearby.next}
+            >
+              {reviews.map((r) => (
+                <figure className="review" style={{ margin: 0 }} key={r.id}>
+                  <span className="review__stars" aria-label={fill(c.reviews.stars, { n: r.rating ?? 5 })}>
+                    {"★".repeat(r.rating ?? 5)}
+                  </span>
+                  <blockquote className="review__text" style={{ margin: 0 }}>
+                    {r.body}
+                  </blockquote>
+                  <figcaption className="review__who">
+                    <span className="ini">{r.guest_name.trim()[0]?.toUpperCase()}</span>
+                    <span>
+                      <span className="review__name">{r.guest_name}</span>
+                      <br />
+                      <span className="review__src">{r.source === "google" ? c.reviews.source : c.reviews.direct}</span>
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
+            </Rail>
+          </div>
+        </section>
+      )}
+
+      {/* Journal */}
+      {articles.length > 0 && (
+        <section className="section" id="journal" style={{ paddingTop: reviews.length ? undefined : "1.5rem" }}>
+          <div className="wrap">
+            <Rail head={<Heading eyebrow={dict.nav.journal} title={ta ? "பயண இதழிலிருந்து" : "From the"} em={ta ? "சமீபத்தியவை" : "travel journal"} />} prev={c.nearby.prev} next={c.nearby.next} arrowStyle={{ background: "rgb(var(--av-sandal))" }}>
+              {articles.map((a, i) => (
+                <Link key={a.id} className="place" href={p(`/${sectionFor(a.category_slug)}/${a.slug}`)} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
+                  <span className="place__img">
+                    <Image src={a.cover_image_url ?? "/images/banners/nava-tirupati.webp"} alt={pick(a, "cover_alt", locale)} width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
+                  </span>
+                  <span className="place__tag">{(ta && a.category_ta) || a.category_en || dict.nav.journal}</span>
+                  <h3 className="place__name">{pick(a, "title", locale)}</h3>
+                  <p className="place__text">{pick(a, "excerpt", locale)}</p>
+                  <span className="place__link">
+                    {ta ? `${a.reading_minutes} நிமிட வாசிப்பு` : `${a.reading_minutes} min read`} <Icon id="i-arrow" />
+                  </span>
+                </Link>
+              ))}
+            </Rail>
+          </div>
+        </section>
+      )}
+
+      {/* FAQ */}
+      <section className="section" id="faq">
+        <div className="wrap faq">
+          <div className="faq__side">
+            <Heading eyebrow={c.faq.eyebrow} title={c.faq.title} em={c.faq.titleEm} text={c.faq.text} />
+            <a className="btn" href={waLink(whatsapp)} target="_blank" rel="noopener" data-av-reveal>
+              <Icon id="i-wa" />
+              {c.faq.ask}
+            </a>
+            <div className="faq__art" aria-hidden="true">
+              <Image src="/images/property/kitchenette-3.webp" alt="" width={300} height={300} sizes="200px" />
             </div>
-          </Reveal>
-        </Container>
+          </div>
+          <div className="qa" data-av-reveal>
+            {faqs.map(([q, a], i) => (
+              <details key={q} open={i === 0}>
+                <summary>
+                  {q}
+                  <i />
+                </summary>
+                <p>{a}</p>
+              </details>
+            ))}
+            {rules.length > 0 && (
+              <details>
+                <summary>
+                  {c.faq.rulesTitle}
+                  <i />
+                </summary>
+                <ul>
+                  {rules.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Contact */}
+      <section className="section" id="contact" style={{ paddingTop: "1.5rem" }}>
+        <div className="wrap">
+          <div className="contact">
+            <div className="contact__info" data-av-reveal>
+              <h2 className="contact__title">
+                {c.contact.title} <em>{c.contact.titleEm}</em>
+              </h2>
+              <p className="contact__lead">{c.contact.lead}</p>
+              <ul className="cinfo">
+                {whatsapp && (
+                  <li>
+                    <a href={waLink(whatsapp)} target="_blank" rel="noopener">
+                      <i>
+                        <Icon id="i-wa" />
+                      </i>
+                      <span>
+                        <small>{c.contact.whatsapp}</small>
+                        <b>{contact.phones[0] ?? whatsapp}</b>
+                      </span>
+                    </a>
+                  </li>
+                )}
+                {callPhone && (
+                  <li>
+                    <a href={`tel:${callPhone.replace(/[^\d+]/g, "")}`}>
+                      <i>
+                        <Icon id="i-phone" />
+                      </i>
+                      <span>
+                        <small>{c.contact.call}</small>
+                        <b>{callPhone}</b>
+                      </span>
+                    </a>
+                  </li>
+                )}
+                {contact.email && (
+                  <li>
+                    <a href={`mailto:${contact.email}`}>
+                      <i>
+                        <Icon id="i-mail" />
+                      </i>
+                      <span>
+                        <small>{c.contact.email}</small>
+                        <b>{contact.email}</b>
+                      </span>
+                    </a>
+                  </li>
+                )}
+                <li>
+                  <a href={settings.property.google_maps_url || `https://maps.google.com/?q=${mapQuery}`} target="_blank" rel="noopener">
+                    <i>
+                      <Icon id="i-pin" />
+                    </i>
+                    <span>
+                      <small>{c.contact.reach}</small>
+                      <b>{address}</b>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <div>
+                    <i>
+                      <Icon id="i-clock" />
+                    </i>
+                    <span>
+                      <small>{c.contact.times}</small>
+                      <b>
+                        {checkIn} / {checkOut}
+                      </b>
+                    </span>
+                  </div>
+                </li>
+              </ul>
+              <Image className="contact__mark" src="/images/brand/monogram-av.webp" alt="" width={160} height={160} aria-hidden="true" />
+            </div>
+            <EnquiryForm copy={c.contact} rooms={rooms.map((r) => ({ slug: r.slug, label: `${pick(r, "name", locale)} (${fill(c.stays.guests, { n: r.max_occupancy })})` }))} whatsapp={whatsapp} errorText={c.bk.error} />
+          </div>
+          <div className="map" data-av-reveal>
+            <iframe title={c.contact.map} loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={`https://maps.google.com/maps?q=${mapQuery}%20Homestay&t=m&z=15&output=embed&iwloc=near`} />
+          </div>
+        </div>
       </section>
     </>
-  );
-}
-
-/**
- * A temple circuit (Nava Tirupati, Nava Kailasam): a large Cinzel numeral and
- * the circuit's story on one side, its verified temples on the other. When no
- * temple of the circuit is published yet, it says so instead of inventing a list.
- */
-function CircuitSection({
-  id,
-  className,
-  numeral,
-  eyebrow,
-  title,
-  body,
-  temples,
-  locale,
-  labels,
-  href,
-  guideHref,
-  mirrored = false,
-}: {
-  id: string;
-  className: string;
-  numeral: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  temples: Temple[];
-  locale: Locale;
-  labels: { list: string; empty: string; cta: string; guide: string };
-  href: string;
-  guideHref: string;
-  mirrored?: boolean;
-}) {
-  const cover = temples.find((x) => x.cover_image_url)?.cover_image_url ?? null;
-  return (
-    <section id={id} className={cn("cine-chapter scroll-mt-20", className)}>
-      <Container className="grid items-start gap-14 lg:grid-cols-12 lg:gap-16">
-        <div className={cn("relative lg:col-span-6", mirrored && "lg:order-2 lg:col-start-7")}>
-          <Reveal variant="fade" aria-hidden="true" className="pointer-events-none absolute -top-10 -left-2 font-caps text-[clamp(7rem,5rem+8vw,13rem)] leading-none text-forest/[0.06] select-none">
-            {numeral}
-          </Reveal>
-          <div className="relative">
-            <SectionHeading eyebrow={eyebrow} title={title} />
-            <Reveal delay={0.15}>
-              <p className="type-lead mt-7 text-stone">{body}</p>
-            </Reveal>
-            <Reveal delay={0.25} className="mt-9 flex flex-wrap gap-3">
-              <Link href={href} className="btn btn-gold">
-                {labels.cta} <ArrowRight size={16} aria-hidden />
-              </Link>
-              <Link href={guideHref} className="btn btn-ghost">
-                {labels.guide}
-              </Link>
-            </Reveal>
-          </div>
-          {cover && (
-            <Reveal variant={mirrored ? "wipe-right" : "wipe-left"} delay={0.2} className="relative mt-12 aspect-[16/10] overflow-hidden shadow-[var(--shadow-cinema)]">
-              <Image src={cover} alt="" fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover photo-grade" />
-            </Reveal>
-          )}
-        </div>
-        <div className={cn("lg:col-span-5", mirrored ? "lg:order-1 lg:col-start-1" : "lg:col-start-8")}>
-          <Reveal variant="fade">
-            <p className="eyebrow">{labels.list}</p>
-          </Reveal>
-          {temples.length === 0 ? (
-            <Reveal delay={0.1}>
-              <p className="mt-6 border-l border-gold pl-5 text-stone">{labels.empty}</p>
-            </Reveal>
-          ) : (
-            <ol className="mt-6 border-t border-mist">
-              {temples.slice(0, 9).map((x, i) => (
-                <Reveal as="li" key={x.id} delay={Math.min(i, 6) * 0.06} className="border-b border-mist">
-                  <Link href={localePath(locale, `/temples/${x.slug}`)} className="group flex items-baseline gap-5 py-4 transition-colors hover:text-forest">
-                    <span className="w-7 shrink-0 font-caps text-xs text-gold-deep tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <span className="block font-display text-[1.35rem] leading-snug font-semibold text-forest">{pick(x, "name", locale)}</span>
-                      <span className="text-sm text-stone">{x.town}</span>
-                    </span>
-                    <ArrowUpRight size={16} className="shrink-0 text-stone transition-transform duration-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-gold-deep" aria-hidden />
-                  </Link>
-                </Reveal>
-              ))}
-            </ol>
-          )}
-        </div>
-      </Container>
-    </section>
   );
 }

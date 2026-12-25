@@ -5,6 +5,7 @@ import { formatINR } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { Card, Notice, PageHeader, Stat, StatusBadge, Table } from "@/components/admin/ui";
 import { DateRange } from "@/components/admin/DateRange";
+import { BedDouble, CalendarCheck, CalendarHeart, ClipboardList, Hourglass, IndianRupee, LogIn, LogOut, Newspaper, Percent, Undo2, Wallet } from "lucide-react";
 
 export const metadata = { title: "Overview" };
 
@@ -22,7 +23,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     <>
       <PageHeader
         eyebrow="Overview"
-        title={`Good ${new Date().getUTCHours() + 5.5 < 12 ? "morning" : "day"}, ${staff.fullName.split(" ")[0] || "team"}`}
+        title={`Good ${new Date().getUTCHours() + 5.5 < 12 ? "morning" : "day"}, *${staff.fullName.split(" ")[0] || "team"}*`}
         actions={
           <>
             {can("finance.reports") && (
@@ -49,19 +50,19 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <DateRange from={range.from} to={range.to} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Today's arrivals" value={d.arrivals} href="/admin/reservations?view=arrivals" />
-        <Stat label="Today's departures" value={d.departures} href="/admin/reservations?view=departures" />
-        <Stat label="In house" value={d.in_house} href="/admin/reservations?status=checked_in" />
-        <Stat label="Pending bookings" value={d.pending} hint="Awaiting payment or confirmation" tone={d.pending ? "gold" : undefined} href="/admin/reservations?status=pending" />
-        <Stat label="Reservations (period)" value={d.reservations} />
-        <Stat label="Upcoming confirmed" value={d.confirmed} href="/admin/reservations?status=confirmed" />
-        <Stat label="Occupancy (period)" value={pct(d.occupancy)} hint={`${d.sold_nights} of ${d.capacity_nights} unit-nights`} />
-        <Stat label="Cancellation rate" value={pct(d.cancellation_rate)} hint={`${d.cancelled} of ${d.created} bookings`} />
-        {finance && <Stat label="Net revenue (period)" value={formatINR(d.net_revenue_paise)} hint={`Received ${formatINR(d.revenue_paise)} · refunded ${formatINR(d.refunded_paise)}`} tone="gold" />}
-        {finance && <Stat label="Outstanding balances" value={formatINR(d.outstanding_paise)} hint="Confirmed and in-house stays" href="/admin/payments?view=outstanding" />}
-        <Stat label="Upcoming festivals (60 days)" value={d.upcoming_festivals} href="/admin/festivals" />
-        <Stat label="Published articles" value={d.published_articles} href="/admin/articles" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat icon={<LogIn />} color="saffron" label="Today's arrivals" value={d.arrivals} href="/admin/reservations?view=arrivals" />
+        <Stat icon={<LogOut />} color="mist" label="Today's departures" value={d.departures} href="/admin/reservations?view=departures" />
+        <Stat icon={<BedDouble />} color="sandal" label="In house" value={d.in_house} href="/admin/reservations?status=checked_in" />
+        <Stat icon={<Hourglass />} color="lotus" label="Pending bookings" value={d.pending} hint="Awaiting payment or confirmation" tone={d.pending ? "gold" : undefined} href="/admin/reservations?status=pending" />
+        <Stat icon={<ClipboardList />} color="mist" label="Reservations (period)" value={d.reservations} />
+        <Stat icon={<CalendarCheck />} color="green" label="Upcoming confirmed" value={d.confirmed} href="/admin/reservations?status=confirmed" />
+        <Stat icon={<Percent />} color="saffron" label="Occupancy (period)" value={pct(d.occupancy)} hint={`${d.sold_nights} of ${d.capacity_nights} unit-nights`} />
+        <Stat icon={<Undo2 />} color="lotus" label="Cancellation rate" value={pct(d.cancellation_rate)} hint={`${d.cancelled} of ${d.created} bookings`} />
+        {finance && <Stat icon={<IndianRupee />} color="saffron" label="Net revenue (period)" value={formatINR(d.net_revenue_paise)} hint={`Received ${formatINR(d.revenue_paise)} · refunded ${formatINR(d.refunded_paise)}`} tone="gold" />}
+        {finance && <Stat icon={<Wallet />} color="mist" label="Outstanding balances" value={formatINR(d.outstanding_paise)} hint="Confirmed and in-house stays" href="/admin/payments?view=outstanding" />}
+        <Stat icon={<CalendarHeart />} color="lotus" label="Upcoming festivals (60 days)" value={d.upcoming_festivals} href="/admin/festivals" />
+        <Stat icon={<Newspaper />} color="green" label="Published articles" value={d.published_articles} href="/admin/articles" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">

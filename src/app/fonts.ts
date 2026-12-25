@@ -1,32 +1,31 @@
-import { Cinzel, Cormorant_Garamond, Lato, Noto_Sans_Tamil, Noto_Serif_Tamil } from "next/font/google";
+import { Bricolage_Grotesque, Cinzel, Gabarito, Noto_Sans_Tamil, Noto_Serif_Tamil } from "next/font/google";
 
 /**
- * The original Ananta Vihara type, refined:
- * - Cormorant Garamond for editorial headings (600, with italic for accents);
- * - Cinzel, the original site's display face, for the brand, labels and small capitals;
- * - Lato, the original site's body face, for reading and interface text;
+ * The Ananta Vihara type, from the client's approved design:
+ * - Bricolage Grotesque for headings;
+ * - Gabarito for reading and interface text;
+ * - Cinzel for accent words, labels and small capitals;
  * - Noto Serif / Sans Tamil for Tamil, picked automatically by :lang(ta).
  */
-export const cormorant = Cormorant_Garamond({
+export const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
+  weight: "variable",
+  axes: ["opsz"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+export const gabarito = Gabarito({
+  subsets: ["latin"],
+  weight: "variable",
+  variable: "--font-gabarito",
   display: "swap",
 });
 
 export const cinzel = Cinzel({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
   variable: "--font-cinzel",
-  display: "swap",
-});
-
-export const lato = Lato({
-  subsets: ["latin"],
-  weight: ["300", "400", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-lato",
   display: "swap",
 });
 
@@ -46,4 +45,4 @@ export const tamilSerif = Noto_Serif_Tamil({
   preload: false,
 });
 
-export const fontVariables = [cormorant.variable, cinzel.variable, lato.variable, tamilSans.variable, tamilSerif.variable].join(" ");
+export const fontVariables = [bricolage.variable, gabarito.variable, cinzel.variable, tamilSans.variable, tamilSerif.variable].join(" ");

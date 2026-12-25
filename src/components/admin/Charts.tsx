@@ -1,5 +1,5 @@
 /**
- * Small server-rendered charts for the admin. One series, one hue (forest green),
+ * Small server-rendered charts for the admin. One series, one hue (navy),
  * values on hover via <title>, and a data table for every chart.
  */
 import type { ReactNode } from "react";
@@ -26,9 +26,9 @@ export function ColumnChart({ data, title, empty = "No data in this period." }: 
     <ChartShell title={title} data={data}>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${d.display}`).join(", ")}`}>
         {[0.5, 1].map((f) => (
-          <line key={f} x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih * (1 - f)} y2={PAD.t + ih * (1 - f)} stroke="#e7e1d4" strokeWidth={1} />
+          <line key={f} x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih * (1 - f)} y2={PAD.t + ih * (1 - f)} stroke="#e3e6ec" strokeWidth={1} />
         ))}
-        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#cfc6b4" strokeWidth={1} />
+        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#c9cfd9" strokeWidth={1} />
         {data.map((d, i) => {
           const h = Math.max(d.value > 0 ? 2 : 0, (d.value / max) * ih);
           const x = PAD.l + slot * i + (slot - bw) / 2;
@@ -41,7 +41,7 @@ export function ColumnChart({ data, title, empty = "No data in this period." }: 
               {h > 0 && (
                 <path
                   d={`M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${y + h} Z`}
-                  className="fill-[#176b54] transition-opacity group-hover:fill-[#123b32]"
+                  className="fill-[#1e293d] transition-opacity group-hover:fill-[#f7a33b]"
                 />
               )}
               <text x={x + bw / 2} y={H - 10} textAnchor="middle" className="fill-[#6b6f69] text-[11px]">{d.label}</text>
@@ -66,8 +66,8 @@ export function BarList({ data, title, empty = "No data in this period." }: { da
           {data.map((d) => (
             <li key={d.label} title={`${d.label}: ${d.display}`} className="grid grid-cols-[minmax(7rem,11rem)_1fr_auto] items-center gap-3 text-sm">
               <span className="truncate text-charcoal">{d.label}</span>
-              <span className="h-2.5 rounded-r bg-cream">
-                <span className="block h-full rounded-r bg-[#176b54]" style={{ width: `${(d.value / max) * 100}%` }} />
+              <span className="h-2.5 rounded-r bg-[#e2e9f3]">
+                <span className="block h-full rounded-r bg-[#1e293d]" style={{ width: `${(d.value / max) * 100}%` }} />
               </span>
               <span className="tabular-nums text-charcoal">{d.display}</span>
             </li>
@@ -81,7 +81,7 @@ export function BarList({ data, title, empty = "No data in this period." }: { da
 function ChartShell({ title, data, children }: { title: string; data: Datum[]; children: ReactNode }) {
   return (
     <figure>
-      <figcaption className="adm-eyebrow mb-3">{title}</figcaption>
+      <figcaption className="mb-3 text-sm font-semibold text-[#1e293d]">{title}</figcaption>
       {children}
       {data.length > 0 && (
         <details className="mt-2 text-xs">

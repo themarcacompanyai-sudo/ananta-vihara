@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "../globals.css";
+import "../admin.css";
 import { fontVariables } from "../fonts";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontVariables}>
-      <body className="min-h-screen bg-[#f6f2ea] font-sans text-charcoal antialiased">{children}</body>
+      <body className="adm min-h-screen antialiased">{children}</body>
     </html>
   );
 }

@@ -9,6 +9,7 @@ async function demoAllowed(): Promise<boolean> {
 // ---- Temples ----------------------------------------------------------------
 
 export interface Temple {
+  graha_en: string; graha_ta: string; circuit_order: number | null;
   architecture_en:string; architecture_ta:string; pooja_en:string; pooja_ta:string; verified_at:Date|null;
   id: string;
   slug: string;
@@ -58,7 +59,7 @@ export async function listPublicTemples(filter: { category?: string; q?: string 
       where status = 'published' and verification_status = 'verified' and (not is_demo or $1)
         and ($2::text is null or category = $2 or $2 = any(circuits))
         and ($3::text is null or name_en ilike '%' || $3 || '%' or name_ta ilike '%' || $3 || '%' or town ilike '%' || $3 || '%' or deity_en ilike '%' || $3 || '%')
-      order by stated_distance_km nulls last, name_en`,
+      order by circuit_order nulls last, stated_distance_km nulls last, name_en`,
     [demo, filter.category ?? null, filter.q?.trim() || null],
   );
 }

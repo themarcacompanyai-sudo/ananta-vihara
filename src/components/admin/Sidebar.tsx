@@ -3,83 +3,120 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, Menu, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2, X, type LucideIcon } from "lucide-react";
-
-const ICONS: Record<string, LucideIcon> = { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2 };
+import { useEffect, useState, type ReactNode } from "react";
+import { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, ExternalLink, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, LogOut, Menu, MessageSquareQuote, Newspaper, Route, ScrollText, Search, Settings2, ShieldCheck, Sparkles, Users, Wand2, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { NavItem } from "./nav";
 
-export function Sidebar({ items, user }: { items: NavItem[]; user: { name: string; email: string; roles: string } }) {
+const ICONS: Record<string, LucideIcon> = { BarChart3, BedDouble, Bell, BookOpenCheck, CalendarDays, Clapperboard, CalendarHeart, CalendarRange, Circle, Images, IndianRupee, KeyRound, Landmark, LayoutDashboard, LineChart, MessageSquareQuote, Newspaper, Route, ScrollText, Settings2, ShieldCheck, Sparkles, Users, Wand2 };
+
+interface ShellUser {
+  name: string;
+  email: string;
+  roles: string;
+}
+
+/** Admin chrome after the Final admin prototype: navy sidebar, sticky top bar, cream page. */
+export function AdminShell({ items, user, env, canSearch, children }: { items: NavItem[]; user: ShellUser; env: string; canSearch: boolean; children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const groups = [...new Set(items.map((i) => i.group))];
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(href + "/"));
-  const nav = (
-    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin">
-      {groups.map((g) => (
-        <div key={g} className="mb-5">
-          <p className="px-3 pb-2 text-[0.62rem] font-semibold tracking-[0.2em] text-ivory/35 uppercase">{g}</p>
-          <ul className="space-y-0.5">
-            {items
-              .filter((i) => i.group === g)
-              .map((i) => {
-                const Icon = ICONS[i.icon] ?? Circle;
-                const on = active(i.href);
-                return (
-                  <li key={i.href}>
-                    <Link
-                      href={i.href}
-                      onClick={() => setOpen(false)}
-                      aria-current={on ? "page" : undefined}
-                      className={cn("flex items-center gap-3 rounded-md px-3 py-2 text-[0.85rem] transition-colors", on ? "bg-ivory/10 text-gold" : "text-ivory/70 hover:bg-ivory/5 hover:text-ivory")}
-                    >
-                      <Icon size={16} strokeWidth={1.75} /> {i.label}
-                    </Link>
-                  </li>
-                );
-              })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
+  const display = user.name || user.email;
+  const initial = (display.trim()[0] ?? "A").toUpperCase();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const signOut = async () => {
+    await fetch("/api/v1/auth/sign-out", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  };
+
   return (
-    <>
-      <div className="sticky top-0 z-40 flex items-center justify-between bg-forest-deep px-4 py-3 text-ivory lg:hidden">
-        <Image src="/images/brand/logo-ivory.png" alt="Ananta Vihara" width={110} height={36} className="h-8 w-auto" />
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu" className="p-2">
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
-      </div>
-      <aside className={cn("fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-forest-deep text-ivory transition-transform lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
-        <Link href="/admin" className="flex items-center gap-3 border-b border-ivory/10 px-6 py-5">
-          <Image src="/images/brand/logo-ivory.png" alt="Ananta Vihara" width={130} height={42} className="h-9 w-auto" />
+    <div className="adm adm-shell">
+      <aside className={cn("adm-side", open && "is-open")} aria-label="Admin navigation">
+        <Link href="/admin" className="adm-side__brand" onClick={() => setOpen(false)}>
+          <Image className="adm-side__logo" src="/images/brand/monogram-oval-ivory.webp" alt="" width={180} height={246} />
+          <span>
+            <b>ANANTA VIHARA</b>
+            <small>Admin · Thirukolur</small>
+          </span>
         </Link>
-        {nav}
-        <div className="border-t border-ivory/10 px-5 py-4 text-xs">
-          <p className="truncate font-medium text-ivory">{user.name || user.email}</p>
-          <p className="truncate text-ivory/45">{user.roles}</p>
-          <div className="mt-3 flex gap-4">
-            <Link href="/" className="text-ivory/60 hover:text-gold" target="_blank">
-              View site
-            </Link>
-            <button
-              type="button"
-              className="text-ivory/60 hover:text-gold"
-              onClick={async () => {
-                await fetch("/api/v1/auth/sign-out", { method: "POST" });
-                router.push("/admin/login");
-                router.refresh();
-              }}
-            >
-              Sign out
-            </button>
+        <nav className="adm-nav">
+          {groups.map((g) => (
+            <div key={g} className="adm-nav__group">
+              <p className="adm-nav__label">{g}</p>
+              {items
+                .filter((i) => i.group === g)
+                .map((i) => {
+                  const Icon = ICONS[i.icon] ?? Circle;
+                  const on = active(i.href);
+                  return (
+                    <Link key={i.href} href={i.href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined} className={cn("adm-nav__item", on && "is-active")}>
+                      <Icon strokeWidth={1.9} aria-hidden /> {i.label}
+                    </Link>
+                  );
+                })}
+            </div>
+          ))}
+        </nav>
+        <div className="adm-side__foot">
+          <b>{display}</b>
+          <span className="block truncate">{user.roles}</span>
+          <div className="mt-2 flex gap-4">
+            <Link href="/" target="_blank">View site</Link>
+            <button type="button" onClick={signOut}>Sign out</button>
           </div>
         </div>
       </aside>
-      {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
-    </>
+      {open && <div className="adm-scrim lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+
+      <div className="adm-main">
+        <header className="adm-top">
+          <button type="button" className="adm-top__menu" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}>
+            {open ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          {canSearch && (
+            <form className="adm-top__search" action="/admin/reservations" role="search">
+              <Search aria-hidden />
+              <input name="q" type="search" placeholder="Search bookings: reference, name, phone…" aria-label="Search bookings" />
+            </form>
+          )}
+          {env !== "production" && (
+            <span className={cn("adm-env", env === "staging" && "adm-env--staging")}>
+              <i aria-hidden /> {env === "staging" ? "Staging" : "Development · demo data"}
+            </span>
+          )}
+          <div className="adm-top__right">
+            <Link href="/" target="_blank" className="adm-iconbtn" aria-label="View website" title="View website">
+              <ExternalLink aria-hidden />
+            </Link>
+            {items.some((i) => i.href === "/admin/notifications") && (
+              <Link href="/admin/notifications" className="adm-iconbtn" aria-label="Notifications" title="Notifications">
+                <Bell aria-hidden />
+              </Link>
+            )}
+            <div className="adm-who">
+              <span className="adm-who__av" aria-hidden>{initial}</span>
+              <span>
+                <b>{display}</b>
+                <small>{user.roles}</small>
+              </span>
+            </div>
+            <button type="button" className="adm-iconbtn" onClick={signOut} aria-label="Sign out" title="Sign out">
+              <LogOut aria-hidden />
+            </button>
+          </div>
+        </header>
+        <main className="adm-page">{children}</main>
+      </div>
+    </div>
   );
 }

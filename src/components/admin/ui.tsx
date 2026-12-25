@@ -2,15 +2,20 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+function accent(title: string): ReactNode {
+  const parts = title.split(/\*([^*]+)\*/);
+  return parts.length === 1 ? title : parts.map((p, i) => (i % 2 ? <em key={i}>{p}</em> : p));
+}
+
 export function PageHeader({ title, eyebrow, actions, children }: { title: string; eyebrow?: string; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <header className="adm-ph">
       <div>
         {eyebrow && <p className="adm-eyebrow">{eyebrow}</p>}
-        <h1 className="font-display text-4xl leading-tight text-forest">{title}</h1>
-        {children && <div className="mt-2 max-w-3xl text-sm text-stone">{children}</div>}
+        <h1>{accent(title)}</h1>
+        {children && <div className="adm-ph__sub">{children}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="adm-ph__actions">{actions}</div>}
     </header>
   );
 }
@@ -19,36 +24,45 @@ export function Card({ title, actions, children, className, pad = true }: { titl
   return (
     <section className={cn("adm-card", className)}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-4 border-b border-mist/70 px-5 py-3.5">
-          {title && <h2 className="font-sans text-[0.75rem] font-semibold tracking-[0.14em] text-forest uppercase">{title}</h2>}
+        <div className="adm-card__head">
+          {title && <h2>{title}</h2>}
           {actions}
         </div>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "adm-card__body" : "adm-card__body--flush"}>{children}</div>
     </section>
   );
 }
 
-export function Stat({ label, value, hint, href, tone }: { label: string; value: ReactNode; hint?: ReactNode; href?: string; tone?: "gold" | "alert" }) {
-  const body = (
-    <div className={cn("adm-card h-full p-5 transition-shadow", href && "hover:shadow-md")}>
-      <p className="text-[0.7rem] font-semibold tracking-[0.14em] text-stone uppercase">{label}</p>
-      <p className={cn("mt-2 font-sans text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums", tone === "alert" ? "text-red-700" : tone === "gold" ? "text-[#9a7b45]" : "text-forest")}>{value}</p>
-      {hint && <p className="mt-2 text-xs text-stone">{hint}</p>}
-    </div>
+const ICON_BG = { sandal: "rgb(246 238 223)", saffron: "rgb(253 230 196)", mist: "rgb(226 233 243)", lotus: "rgb(248 212 216)", green: "rgb(214 240 226)" } as const;
+
+export function Stat({ label, value, hint, href, tone, icon, color = "sandal" }: { label: string; value: ReactNode; hint?: ReactNode; href?: string; tone?: "gold" | "alert"; icon?: ReactNode; color?: keyof typeof ICON_BG }) {
+  const inner = (
+    <>
+      <div className="adm-kpi__top">
+        <span className="adm-kpi__label">{label}</span>
+        {icon && (
+          <span className="adm-kpi__icon" style={{ "--c": ICON_BG[color] } as React.CSSProperties} aria-hidden>
+            {icon}
+          </span>
+        )}
+      </div>
+      <span className={cn("adm-kpi__val", tone === "alert" && "adm-kpi__val--alert", tone === "gold" && "adm-kpi__val--gold")}>{value}</span>
+      {hint && <span className="adm-kpi__hint">{hint}</span>}
+    </>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
+  return href ? <Link className="adm-kpi" href={href}>{inner}</Link> : <div className="adm-kpi">{inner}</div>;
 }
 
 const TONES: Record<string, string> = {
-  green: "bg-emerald/10 text-emerald ring-emerald/25",
-  gold: "bg-gold/15 text-[#7d6233] ring-gold/40",
-  red: "bg-red-50 text-red-700 ring-red-200",
-  grey: "bg-charcoal/5 text-stone ring-charcoal/10",
-  blue: "bg-sky-50 text-sky-800 ring-sky-200",
+  green: "adm-pill--green",
+  gold: "adm-pill--gold",
+  red: "adm-pill--red",
+  grey: "",
+  blue: "adm-pill--blue",
 };
 export function Badge({ children, tone = "grey" }: { children: ReactNode; tone?: keyof typeof TONES }) {
-  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium whitespace-nowrap ring-1 ring-inset", TONES[tone])}>{children}</span>;
+  return <span className={cn("adm-pill", TONES[tone])}>{children}</span>;
 }
 
 export const STATUS_TONE: Record<string, keyof typeof TONES> = {
@@ -126,7 +140,7 @@ export function Field({ label, children, hint, className }: { label: string; chi
 }
 
 export function Notice({ children, tone = "gold" }: { children: ReactNode; tone?: "gold" | "red" | "grey" }) {
-  return <div className={cn("rounded-md border-l-4 px-4 py-3 text-sm", tone === "red" ? "border-red-600 bg-red-50 text-red-900" : tone === "grey" ? "border-mist bg-white text-stone" : "border-gold bg-gold/10 text-charcoal")}>{children}</div>;
+  return <div className={cn("adm-notice", tone === "red" ? "adm-notice--red" : tone === "grey" ? "adm-notice--grey" : "adm-notice--gold")}>{children}</div>;
 }
 
 export function FilterBar({ children }: { children: ReactNode }) {
