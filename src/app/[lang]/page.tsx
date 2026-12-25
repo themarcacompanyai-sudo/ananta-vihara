@@ -13,6 +13,7 @@ import { Icon } from "@/components/av/Icons";
 import { avCopy, fill, waLink } from "@/components/av/copy";
 import { HeroStage, type HeroSlide } from "@/components/av/HeroStage";
 import { TempleGuide } from "@/components/av/TempleGuide";
+import { TempleMap } from "@/components/av/TempleMap";
 import { Rail } from "@/components/av/Rail";
 import { EnquiryForm } from "@/components/av/EnquiryForm";
 import { buildGuide, clock, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
@@ -78,6 +79,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   }));
 
   const guide = buildGuide(temples, locale);
+  const mapTemples = (guide.find((g) => g.key === "nava_tirupati")?.items ?? []).map((t, i) => ({
+    ...t,
+    number: i + 1,
+    photo: temples.find((x) => x.slug === t.slug)?.cover_image_url ?? null,
+  }));
   const home = temples.find((t) => isHomeTemple(t));
   const homeTimes = home ? templeTimes(home) : { am: null, pm: null };
 
@@ -121,6 +127,16 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           ))}
         </div>
       </div>
+
+      {/* Nava Tirupati map */}
+      {mapTemples.length > 0 && (
+        <section className="section" id="map" style={{ paddingBottom: "1rem" }}>
+          <div className="wrap">
+            <Heading eyebrow={c.map.eyebrow} title={c.map.title} em={c.map.titleEm} text={c.map.text} />
+            <TempleMap temples={mapTemples} copy={c.map} locale={locale} />
+          </div>
+        </section>
+      )}
 
       {/* About */}
       <section className="section" id="about">
