@@ -10,11 +10,12 @@ import { CIRCUITS, KB_KINDS, TripError, clock, planTrip, readQuestions, type Ans
 
 export interface KbRow {
   id: string; temple_id: string | null; title: string; title_ta: string | null; kind: KbKind; details: string; opening: string; timings: { opens: string; closes: string }[] | null; timings_verified: boolean | null;
+  slug: string | null; latitude: number | null; longitude: number | null;
   distance_km: number | null; phone: string; contact_consent: boolean; circuit: string; position: number; drive_minutes: number | null; visit_minutes: number; source: string; status: "needs_approval" | "approved";
 }
 export const kbItems = () =>
   q<KbRow>(
-    `select k.id, k.temple_id, k.title, t.name_ta as title_ta, k.kind, k.details, k.opening, t.timings, t.timings_verified, k.distance_km::float8 as distance_km, k.phone, k.contact_consent,
+    `select k.id, k.temple_id, k.title, t.name_ta as title_ta, k.kind, k.details, k.opening, t.timings, t.timings_verified, t.slug, t.latitude, t.longitude, k.distance_km::float8 as distance_km, k.phone, k.contact_consent,
             k.circuit, k.position, k.drive_minutes, k.visit_minutes, k.source, k.status
        from planner_kb k left join temples t on t.id = k.temple_id
       order by array_position(array['temple','place','restaurant','driver','priest','vendor'], k.kind), array_position(array['nava_tirupati','nava_kailayam','tiruchendur'], k.circuit) nulls last, k.position, k.created_at`,
@@ -30,6 +31,7 @@ const toItem = (k: KbRow, locale: TripLocale): TripItem => ({
   id: k.id, kind: k.kind, title: (locale === "ta" && k.title_ta) || k.title,
   details: k.kind === "temple" && k.circuit && k.circuit !== "other" ? (locale === "en" ? circuitName(k.circuit) + (k.position && k.circuit !== "tiruchendur" ? ` ${k.position}` : "") : "") : k.details,
   hours: kbHours(k), circuit: k.circuit, mins: k.drive_minutes, visit: k.visit_minutes, km: k.distance_km, approved: k.status === "approved", ai: isAi(k.source),
+  slug: k.slug ?? undefined, at: k.latitude !== null && k.longitude !== null ? [k.latitude, k.longitude] : null,
 });
 
 export interface TripContact { kind: string; name: string; details: string; phone: string }

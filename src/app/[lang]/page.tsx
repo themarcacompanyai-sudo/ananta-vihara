@@ -13,7 +13,8 @@ import { Icon } from "@/components/av/Icons";
 import { avCopy, fill, waLink } from "@/components/av/copy";
 import { HeroStage, type HeroSlide } from "@/components/av/HeroStage";
 import { TempleGuide } from "@/components/av/TempleGuide";
-import { TempleMap } from "@/components/av/TempleMap";
+import { TempleMap, type MapCircuit } from "@/components/av/TempleMap";
+import { templePhoto } from "@/components/av/temple-photos";
 import { Rail } from "@/components/av/Rail";
 import { EnquiryForm } from "@/components/av/EnquiryForm";
 import { buildGuide, clock, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
@@ -79,11 +80,16 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   }));
 
   const guide = buildGuide(temples, locale, c.guide);
-  const mapTemples = (guide.find((g) => g.key === "nava_tirupati")?.items ?? []).map((t, i) => ({
-    ...t,
-    number: i + 1,
-    photo: temples.find((x) => x.slug === t.slug)?.cover_image_url ?? null,
-  }));
+  const mapCircuits: MapCircuit[] = (["nava_tirupati", "nava_kailayam"] as const).flatMap((key) => {
+    const g = guide.find((x) => x.key === key);
+    if (!g) return [];
+    const items = g.items.map((t, i) => {
+      const cover = temples.find((x) => x.slug === t.slug)?.cover_image_url;
+      const photo = cover ?? templePhoto(t.slug);
+      return { ...t, number: i + 1, photo, credited: !cover && photo !== null };
+    });
+    return [{ key, label: g.label, temples: items }];
+  });
   const home = temples.find((t) => isHomeTemple(t));
   const homeTimes = home ? templeTimes(home) : { am: null, pm: null };
 
@@ -131,12 +137,12 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </div>
       </div>
 
-      {/* Nava Tirupati map */}
-      {mapTemples.length > 0 && (
+      {/* Satellite map of both temple circuits */}
+      {mapCircuits.length > 0 && (
         <section className="section" id="map" style={{ paddingBottom: "1rem" }}>
           <div className="wrap">
             <Heading eyebrow={c.map.eyebrow} title={c.map.title} em={c.map.titleEm} text={c.map.text} />
-            <TempleMap temples={mapTemples} copy={c.map} locale={locale} />
+            <TempleMap circuits={mapCircuits} copy={c.map} locale={locale} />
           </div>
         </section>
       )}

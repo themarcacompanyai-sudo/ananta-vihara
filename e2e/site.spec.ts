@@ -240,11 +240,31 @@ test("Approved temples open the public trip planner", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Unapprove" })).toHaveCount(n);
   }
   await page.goto("/journey-planner");
-  await page.locator("#tq-from").fill("Madurai");
+  await page.getByText("Airport", { exact: true }).click();
+  await page.getByText("Madurai Airport").first().click();
   const plan = page.waitForResponse((r) => r.url().includes("/api/v1/trip") && r.request().method() === "POST");
   await page.locator("main form .btn--saffron").first().click();
   expect((await plan).ok()).toBeTruthy();
   await expect(page.getByRole("button", { name: /Book a room/ })).toBeVisible();
+  const road = page.locator(".rmap__stop");
+  await expect(road.first()).toContainText("Land at Madurai Airport");
+  await expect(page.locator(".rmap__stop--temple").first()).toBeVisible();
+  // Already at the villa: no arrival or check-in in the plan.
+  await page.getByText("At Ananta Vihara", { exact: true }).click();
+  await page.locator("main form .btn--saffron").first().click();
+  await expect(road.first()).toContainText("Start from Ananta Vihara");
+});
+
+test("The satellite map changes between the two temple circuits by itself", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.locator(".nmap__stage").scrollIntoViewIfNeeded();
+  const kailasam = page.locator(".nmap__tabs button").nth(1);
+  await expect(kailasam).toHaveAttribute("aria-pressed", "false");
+  await expect(kailasam).toHaveAttribute("aria-pressed", "true", { timeout: 14_000 });
+  await page.getByRole("button", { name: /Murappanadu.* from Ananta Vihara/ }).click();
+  await expect(page.locator(".nmap__card")).toContainText("Murappanadu");
+  await expect(page.locator(".nmap__credit")).toContainText("OpenStreetMap contributors");
 });
 
 test("Ads pages say what is not connected instead of showing made-up numbers", async ({ page }) => {

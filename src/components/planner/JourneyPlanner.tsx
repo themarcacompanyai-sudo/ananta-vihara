@@ -5,6 +5,7 @@ import { Check, Copy, Download, Loader2, Send, Share2 } from "lucide-react";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { localePath, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { ARRIVALS } from "@/lib/domain/trip";
 import type { Plan } from "@/server/services/planner";
 import { ItineraryView } from "./ItineraryView";
 
@@ -180,11 +181,20 @@ export function JourneyPlanner({
             <span className="field-label">{P.start}</span>
             <select className="field" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })}>
               <option value="property">{propertyName}</option>
-              {temples.filter((x) => x.located).map((x) => (
-                <option key={x.slug} value={x.slug}>
-                  {x.name}
-                </option>
-              ))}
+              <optgroup label={P.startArrivals}>
+                {Object.entries(ARRIVALS).map(([name, a]) => (
+                  <option key={name} value={name}>
+                    {locale === "ta" ? a.ta : name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={P.startTemples}>
+                {temples.filter((x) => x.located).map((x) => (
+                  <option key={x.slug} value={x.slug}>
+                    {x.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">

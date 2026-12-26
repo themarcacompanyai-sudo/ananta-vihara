@@ -112,7 +112,7 @@ export const SETTING_SCHEMAS = {
   }),
   planner_setup: z.object({
     sources: z.object({ inputs: z.boolean(), db: z.boolean(), web: z.boolean() }),
-    style: z.enum(["timeline", "table", "cards", "route"]),
+    style: z.enum(["road", "timeline", "table", "cards", "route"]),
     contacts: z.enum(["after", "always"]),
     questions: z.array(questionSchema).min(1).max(40).optional(),
   }),

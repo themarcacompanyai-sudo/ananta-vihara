@@ -3,6 +3,9 @@ export interface LatLng {
   lng: number;
 }
 
+/** The stay, beside the Thirukolur temple; used until the exact position is saved in the settings. */
+export const STAY_POINT: LatLng = { lat: 8.5966, lng: 77.9588 };
+
 /** Great-circle ("straight-line") distance in metres. Never present this as road distance. */
 export function haversineMeters(a: LatLng, b: LatLng): number {
   const R = 6_371_000;

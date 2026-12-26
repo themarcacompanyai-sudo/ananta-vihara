@@ -60,7 +60,7 @@ export function copySections(en: AvCopy): CopySection[] {
   add("about", "About", ["title", "titleEm", "text1", "text2", "eyebrow", "note"].map((k) => `about.${k}`));
   add("stays", "Rooms section", ["title", "titleEm", "text", "eyebrow"].map((k) => `stays.${k}`));
   add("mates", "Who stays with us", ["mates"], (p) => `Card ${+p.split(".")[1] + 1} · ${p.endsWith("title") ? "Title" : "Text"}`);
-  add("map", "Nava Tirupati map", ["title", "titleEm", "text", "eyebrow", "sketch"].map((k) => `map.${k}`));
+  add("map", "Satellite temple map", ["title", "titleEm", "text", "eyebrow", "note"].map((k) => `map.${k}`));
   add("guide", "Temple guide", ["title", "titleEm", "tirupati", "tirupatiText", "kailayam", "kailayamText", "foot", "eyebrow", "plan", "planMsg"].map((k) => `guide.${k}`));
   add("amenities", "Amenities", ["amenities.title", "amenities.titleEm", "amenities.tiles", "amenities.eyebrow"], (p) => {
     const [, , tile, kind, row, part] = p.split(".");

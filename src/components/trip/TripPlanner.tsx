@@ -6,7 +6,9 @@ import { apiCall } from "@/components/admin/ApiForm";
 import { Ic } from "@/components/avx/Icon";
 import { toast } from "@/components/avx/toast";
 import { addDays, formatDate } from "@/lib/dates";
-import { PLAN_STYLES, applyNote, clock, defaultAnswers, isShown, lasts, planText, questionLabel, say, type Answers, type PlanItem, type PlanStyle, type Question, type TripLocale } from "@/lib/domain/trip";
+import { RoadMap } from "./RoadMap";
+import { StartPicker } from "./StartPicker";
+import { PLAN_STYLES, START_KEYS, startOf, applyNote, clock, defaultAnswers, isShown, lasts, planText, questionLabel, say, type Answers, type PlanItem, type PlanStyle, type Question, type TripLocale } from "@/lib/domain/trip";
 
 const COPY = {
   en: {
@@ -14,14 +16,14 @@ const COPY = {
     free: "We are 4 people coming from Chennai by train, reaching Tirunelveli at 6 AM on 3 Jan, staying until 5 January…", saved: "saved", title: "Your {n}-day trip", from: " from {p}", people: "{n} people", person: "1 person", to: " to {p}", cab: "cab needed", elders: "elders-friendly pace", style: "Plan style",
     read: "Read from your note:", change: "Change the plan:", breaks: "Refreshment & rest breaks", late: "Start 1 hour later", back: "Bring back {n} removed", orX: "or press × on a temple to remove it", remove: "Remove {p}", day: "Day {n}", time: "Time", plan: "Plan", notes: "Notes", drive: "{t} drive", driving: "about {t} of driving", temples: "{n} temples", temple: "1 temple",
     left: "Not enough time for: {p}. Add a day to cover the rest.", skipped: "More temples ({n}) will be added once we have confirmed their timings.", free_: "Available", booked: "Booked", upTo: "up to {n} guests", later: "Driver, priest and flowers contacts", laterV: "Shared after booking", book: "Book a room for these dates", wa: "Send plan to WhatsApp", yes: "Yes",
-    approx: "Drive times are approximate. Please confirm darshan timings with the temple, especially on festival days.", styles: PLAN_STYLES as Record<PlanStyle, string>, none: "No temples fit this plan yet. Try another arrival time or add a day.",
+    atStay: "starting at Ananta Vihara", credits: "Photo credits", approx: "Drive times are approximate. Please confirm darshan timings with the temple, especially on festival days.", styles: PLAN_STYLES as Record<PlanStyle, string>, none: "No temples fit this plan yet. Try another arrival time or add a day.",
   },
   ta: {
     go: "பயணத்தைத் திட்டமிடு", busy: "திட்டமிடுகிறது…", empty: "படிவத்தை நிரப்பி ‘பயணத்தைத் திட்டமிடு’ என்பதை அழுத்தவும்.", mic: "குரல் பதிவு", listening: "கேட்கிறது… பேசுங்கள்", noMic: "குரல் பதிவுக்கு Chrome, Edge அல்லது Safari தேவை. தயவுசெய்து எழுதவும்.", micBlocked: "குரல் பதிவு செய்ய மைக்ரோஃபோனை அனுமதிக்கவும்", heardNothing: "எதுவும் கேட்கவில்லை. மீண்டும் முயற்சிக்கவும்.", heard: "குரல் பதிவு சேர்க்கப்பட்டது",
     free: "நாங்கள் 4 பேர், ரயிலில் வருகிறோம், 2 நாட்கள் தங்குவோம்…", saved: "சேமிக்கப்பட்டது", title: "உங்கள் {n} நாள் பயணம்", from: " · {p}", people: "{n} பேர்", person: "1 நபர்", to: " → {p}", cab: "கார் தேவை", elders: "மூத்தோருக்கேற்ற வேகம்", style: "திட்ட வடிவம்",
     read: "உங்கள் குறிப்பிலிருந்து:", change: "திட்டத்தை மாற்ற:", breaks: "சிற்றுண்டி, ஓய்வு இடைவேளைகள்", late: "1 மணி நேரம் தாமதமாகத் தொடங்கு", back: "நீக்கிய {n} இடங்களை மீண்டும் சேர்", orX: "ஒரு கோயிலை நீக்க × அழுத்தவும்", remove: "{p} நீக்கு", day: "நாள் {n}", time: "நேரம்", plan: "திட்டம்", notes: "குறிப்புகள்", drive: "{t} பயணம்", driving: "சுமார் {t} பயணம்", temples: "{n} கோயில்கள்", temple: "1 கோயில்",
     left: "நேரம் போதவில்லை: {p}. மீதியைப் பார்க்க ஒரு நாளைச் சேர்க்கவும்.", skipped: "நேரங்களை உறுதி செய்தபின் மேலும் {n} கோயில்கள் சேர்க்கப்படும்.", free_: "கிடைக்கும்", booked: "முன்பதிவானது", upTo: "{n} பேர் வரை", later: "ஓட்டுநர், அர்ச்சகர், பூ தொடர்புகள்", laterV: "முன்பதிவுக்குப் பின் பகிரப்படும்", book: "இந்தத் தேதிகளில் அறை முன்பதிவு", wa: "திட்டத்தை WhatsApp-இல் அனுப்பு", yes: "ஆம்",
-    approx: "பயண நேரங்கள் தோராயமானவை. தரிசன நேரத்தைக் கோயிலில் உறுதி செய்துகொள்ளவும், குறிப்பாகத் திருவிழா நாட்களில்.", styles: { timeline: "நேர வரிசை", table: "அட்டவணை", cards: "நாள் அட்டைகள்", route: "பாதை" } as Record<PlanStyle, string>, none: "இந்தத் திட்டத்தில் கோயில்கள் பொருந்தவில்லை. வேறு வருகை நேரம் அல்லது கூடுதல் நாளை முயற்சிக்கவும்.",
+    atStay: "அனந்த விஹாராவிலிருந்து", credits: "புகைப்பட உரிமைகள்", approx: "பயண நேரங்கள் தோராயமானவை. தரிசன நேரத்தைக் கோயிலில் உறுதி செய்துகொள்ளவும், குறிப்பாகத் திருவிழா நாட்களில்.", styles: { road: "சாலை வரைபடம்", timeline: "நேர வரிசை", table: "அட்டவணை", cards: "நாள் அட்டைகள்", route: "பாதை" } as Record<PlanStyle, string>, none: "இந்தத் திட்டத்தில் கோயில்கள் பொருந்தவில்லை. வேறு வருகை நேரம் அல்லது கூடுதல் நாளை முயற்சிக்கவும்.",
   },
 };
 const put = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -99,6 +101,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   };
 
   const set = (k: string, v: string | boolean) => { setAnswers((a) => ({ ...a, [k]: v })); if (error?.field === k) setError(null); };
+  const start = startOf(answers);
   const field = (q: Question) => {
     const v = answers[q.key];
     const label = questionLabel(q, answers, locale);
@@ -119,7 +122,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
         {q.type === "select" ? (
           <select id={ref} value={text} onChange={(e) => set(q.key, e.target.value)}>{q.options.map((o) => <option key={o} value={o}>{say(o, locale)}</option>)}</select>
         ) : (
-          <input id={ref} type={q.type} value={text} required={q.required} maxLength={200} placeholder={say(q.ph, locale)} {...(q.type === "number" && { min: 1, max: q.key === "people" ? 30 : undefined })} {...(q.key === "arrdate" && { min: today })} aria-invalid={error?.field === q.key || undefined} onChange={(e) => set(q.key, e.target.value)} />
+          <input id={ref} type={q.type} value={text} required={q.required && !(q.key === "from" && start !== "home")} maxLength={200} placeholder={say(q.ph, locale)} {...(q.type === "number" && { min: 1, max: q.key === "people" ? 30 : undefined })} {...(q.key === "arrdate" && { min: today })} aria-invalid={error?.field === q.key || undefined} onChange={(e) => set(q.key, e.target.value)} />
         )}
       </div>
     );
@@ -128,12 +131,14 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   const P = trip?.plan;
   const dayDate = (i: number) => day(addDays(P!.arrival, i), { weekday: "short", day: "numeric", month: "short" });
   const dayName = (i: number) => `${put(c.day, { n: i + 1 })} · ${dayDate(i)}`;
-  const title = P ? put(c.title, { n: P.count }) + (P.from ? put(c.from, { p: P.from }) : "") : "";
+  const title = P ? put(c.title, { n: P.count }) + (P.point || P.from ? put(c.from, { p: P.point ? say(P.point, locale) : P.from }) : "") : "";
   const cut = (x: PlanItem) => x.kind === "temple" && <button className="linkbtn jp-x" type="button" disabled={busy} aria-label={put(c.remove, { p: x.txt })} title={put(c.remove, { p: x.txt })} onClick={() => void plan({ excluded: [...excluded, x.id!] }, false)}><Ic n="x" /></button>;
   const short = (s: string) => s.split(",")[0];
 
   const body = () => {
     if (!P) return null;
+    if (style === "road")
+      return <RoadMap plan={P} locale={locale} dayName={dayName} cut={cut} credits={c.credits} dayNote={(n, m) => [n === 1 ? c.temple : put(c.temples, { n }), m > 0 && put(c.driving, { t: lasts(m, locale) })].filter(Boolean).join(" · ")} />;
     if (style === "table")
       return <div className="tbl-wrap"><table><thead><tr><th>{put(c.day, { n: "" }).trim()}</th><th>{c.time}</th><th>{c.plan}</th><th>{c.notes}</th><th><span className="sr">×</span></th></tr></thead><tbody>
         {P.days.map((d, i) => d.map((x, k) => <tr key={`${i}-${k}`}>{k === 0 && <td rowSpan={d.length}><b>{put(c.day, { n: i + 1 })}</b><small>{dayDate(i)}</small></td>}<td><b>{clock(x.m, locale)}</b></td><td>{x.txt}</td><td>{x.sub}{x.mins ? <small>{put(c.drive, { t: lasts(x.mins, locale) })}</small> : null}</td><td>{cut(x)}</td></tr>))}
@@ -157,7 +162,8 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
       <section className="card card--sandal">
         <div className="card__head"><div><h3>{heading.title}</h3><p>{heading.text}</p></div></div>
         <form className="form" onSubmit={submit}>
-          <div className="jq-grid">{questions.filter((q) => isShown(q, answers, questions)).map(field)}</div>
+          <StartPicker answers={answers} onChange={setAnswers} locale={locale} />
+          <div className="jq-grid">{questions.filter((q) => isShown(q, answers, questions) && !START_KEYS.includes(q.key) && !(q.key === "from" && start === "stay")).map(field)}</div>
           {error && <p className="hint" role="alert" style={{ color: "rgb(var(--red))", fontWeight: 600 }}>{error.text}</p>}
           <button className="btn btn--saffron" type="submit" disabled={busy}><Ic n="map" />{busy && !trip ? c.busy : c.go}</button>
         </form>
@@ -169,7 +175,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
               <div>
                 <span className="ph__eyebrow">{trip.code} · {c.saved}</span>
                 <h3>{title}</h3>
-                <p>{[P.people === 1 ? c.person : put(c.people, { n: P.people }), say(P.vehicle, locale) + (P.point ? put(c.to, { p: say(P.point, locale) }) : ""), P.cab && c.cab, P.elders && c.elders, `${day(P.checkIn)} → ${day(addDays(P.arrival, P.count - 1))}`].filter(Boolean).join(" · ")}</p>
+                <p>{[P.people === 1 ? c.person : put(c.people, { n: P.people }), P.start === "stay" ? c.atStay : say(P.vehicle, locale) + (P.point ? put(c.to, { p: say(P.point, locale) }) : ""), P.cab && c.cab, P.elders && c.elders, `${day(P.checkIn)} → ${day(addDays(P.arrival, P.count - 1))}`].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="seg" role="group" aria-label={c.style}>{(Object.keys(PLAN_STYLES) as PlanStyle[]).map((k) => <button key={k} type="button" aria-pressed={style === k} onClick={() => setStyle(k)}>{c.styles[k]}</button>)}</div>
             </div>

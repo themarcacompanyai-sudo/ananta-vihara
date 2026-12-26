@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { addDays, daysBetween } from "@/lib/dates";
+import { haversineMeters } from "@/lib/geo";
+import { roadKm } from "./temple-roads";
 
 /**
  * The trip planner's rules. No browser or database code, so the website, the console preview
@@ -7,7 +9,7 @@ import { addDays, daysBetween } from "@/lib/dates";
  */
 
 export type TripLocale = "en" | "ta";
-export const PLAN_STYLES = { timeline: "Timeline", table: "Table", cards: "Day cards", route: "Route view" } as const;
+export const PLAN_STYLES = { road: "Road map", timeline: "Timeline", table: "Table", cards: "Day cards", route: "Route view" } as const;
 export type PlanStyle = keyof typeof PLAN_STYLES;
 export const QUESTION_TYPES = { text: "Short text", number: "Number", select: "Dropdown", time: "Time", date: "Date", toggle: "Yes / no", voice: "Text + voice note" } as const;
 export type QuestionType = keyof typeof QUESTION_TYPES;
@@ -16,19 +18,43 @@ export type KbKind = keyof typeof KB_KINDS;
 export const CIRCUITS = { nava_tirupati: "Nava Tirupati", nava_kailayam: "Nava Kailasam", tiruchendur: "Tiruchendur", other: "Other temples" } as const;
 export type Circuit = keyof typeof CIRCUITS;
 
-/** Arrival points with approximate road distance and time to the stay, from the client's design. */
-export const ARRIVALS: Record<string, { kind: "Flight" | "Train" | "Bus"; km: number; mins: number; via: RegExp | null; ta: string }> = {
-  "Thoothukudi Airport": { kind: "Flight", km: 28, mins: 45, via: /srivaikun/, ta: "தூத்துக்குடி விமான நிலையம்" },
-  "Madurai Airport": { kind: "Flight", km: 165, mins: 210, via: /srivaikun/, ta: "மதுரை விமான நிலையம்" },
-  "Trivandrum Airport": { kind: "Flight", km: 200, mins: 270, via: null, ta: "திருவனந்தபுரம் விமான நிலையம்" },
-  "Tirunelveli Junction": { kind: "Train", km: 38, mins: 60, via: /srivaikun/, ta: "திருநெல்வேலி சந்திப்பு" },
-  "Srivaikuntam station": { kind: "Train", km: 10, mins: 20, via: null, ta: "ஸ்ரீவைகுண்டம் ரயில் நிலையம்" },
-  "Tiruchendur station": { kind: "Train", km: 32, mins: 50, via: /tenti?rupe/, ta: "திருச்செந்தூர் ரயில் நிலையம்" },
-  "Tirunelveli bus stand": { kind: "Bus", km: 38, mins: 60, via: /srivaikun/, ta: "திருநெல்வேலி பேருந்து நிலையம்" },
-  "Thoothukudi bus stand": { kind: "Bus", km: 35, mins: 55, via: null, ta: "தூத்துக்குடி பேருந்து நிலையம்" },
-  "Tiruchendur bus stand": { kind: "Bus", km: 30, mins: 50, via: /tenti?rupe/, ta: "திருச்செந்தூர் பேருந்து நிலையம்" },
-  "Srivaikuntam bus stand": { kind: "Bus", km: 10, mins: 20, via: null, ta: "ஸ்ரீவைகுண்டம் பேருந்து நிலையம்" },
+/** Places a trip can start from. Road distances to the stay were measured on OpenStreetMap; times allow for traffic. */
+export const ARRIVALS: Record<string, { kind: "Flight" | "Train" | "Bus"; km: number; mins: number; at: readonly [lat: number, lng: number]; via: RegExp | null; ta: string }> = {
+  "Thoothukudi Airport": { kind: "Flight", km: 25, mins: 45, at: [8.72643, 78.02763], via: /srivaikun/, ta: "தூத்துக்குடி விமான நிலையம்" },
+  "Madurai Airport": { kind: "Flight", km: 164, mins: 210, at: [9.83631, 78.08967], via: /srivaikun/, ta: "மதுரை விமான நிலையம்" },
+  "Trivandrum Airport": { kind: "Flight", km: 166, mins: 240, at: [8.48196, 76.91963], via: null, ta: "திருவனந்தபுரம் விமான நிலையம்" },
+  "Tirunelveli Junction": { kind: "Train", km: 35, mins: 60, at: [8.73122, 77.70834], via: /srivaikun/, ta: "திருநெல்வேலி சந்திப்பு" },
+  "Alwarthirunagari station": { kind: "Train", km: 3, mins: 10, at: [8.60158, 77.94275], via: null, ta: "ஆழ்வார்திருநகரி ரயில் நிலையம்" },
+  "Nazareth station": { kind: "Train", km: 7, mins: 15, at: [8.5644, 77.97583], via: null, ta: "நாசரேத் ரயில் நிலையம்" },
+  "Srivaikuntam station": { kind: "Train", km: 8, mins: 20, at: [8.62274, 77.90584], via: null, ta: "ஸ்ரீவைகுண்டம் ரயில் நிலையம்" },
+  "Tiruchendur station": { kind: "Train", km: 29, mins: 50, at: [8.50246, 78.1173], via: /tenti?rupe/, ta: "திருச்செந்தூர் ரயில் நிலையம்" },
+  "Thoothukudi station": { kind: "Train", km: 39, mins: 60, at: [8.806, 78.15535], via: null, ta: "தூத்துக்குடி ரயில் நிலையம்" },
+  "Tirunelveli bus stand": { kind: "Bus", km: 34, mins: 60, at: [8.70267, 77.72772], via: /srivaikun/, ta: "திருநெல்வேலி பேருந்து நிலையம்" },
+  "Thoothukudi bus stand": { kind: "Bus", km: 39, mins: 60, at: [8.81057, 78.13736], via: null, ta: "தூத்துக்குடி பேருந்து நிலையம்" },
+  "Tiruchendur bus stand": { kind: "Bus", km: 29, mins: 50, at: [8.50208, 78.11905], via: /tenti?rupe/, ta: "திருச்செந்தூர் பேருந்து நிலையம்" },
+  "Srivaikuntam bus stand": { kind: "Bus", km: 8, mins: 20, at: [8.62976, 77.91069], via: null, ta: "ஸ்ரீவைகுண்டம் பேருந்து நிலையம்" },
 };
+
+/* ------------------------------ Where the trip starts ------------------------------ */
+
+export const STARTS = { airport: "Airport", station: "Railway station", busto: "Bus stand", home: "My own place", stay: "At Ananta Vihara" } as const;
+export type StartKind = keyof typeof STARTS;
+const START_VEHICLE: Record<StartKind, string> = { airport: "Flight", station: "Train", busto: "Bus", home: "Car", stay: "Car" };
+/** Questions the start picker asks in its own way. */
+export const START_KEYS = ["vehicle", "airport", "station", "busto"];
+
+export function startOf(a: Answers): StartKind {
+  if (a.start === "stay") return "stay";
+  return a.vehicle === "Flight" ? "airport" : a.vehicle === "Train" ? "station" : a.vehicle === "Bus" ? "busto" : "home";
+}
+export const startPoints = (k: StartKind): string[] => Object.keys(ARRIVALS).filter((p) => ARRIVALS[p].kind === START_VEHICLE[k]);
+/** The answers after choosing a kind of start, and the exact place for airports, stations and bus stands. */
+export function withStart(a: Answers, kind: StartKind, point?: string): Answers {
+  const next: Answers = { ...a, start: kind === "stay" ? "stay" : "", vehicle: START_VEHICLE[kind] };
+  const points = startPoints(kind);
+  if (points.length) next[kind] = point ?? (points.includes(asText(a[kind])) ? a[kind] : points[0]);
+  return next;
+}
 
 /* ------------------------------ Questions ------------------------------ */
 
@@ -95,6 +121,7 @@ export function defaultAnswers(questions: Question[], today: string): Answers {
 const TA: Record<string, string> = {
   "Coming from": "எங்கிருந்து வருகிறீர்கள்", "How many people": "எத்தனை பேர்", "Travelling with elders (slower pace)": "மூத்தோர் உடன் வருகிறார்கள் (நிதானமான வேகம்)", "Travelling by": "பயண முறை",
   "Which airport?": "எந்த விமான நிலையம்?", "Which railway station?": "எந்த ரயில் நிலையம்?", "Boarding the bus from": "பேருந்து ஏறும் இடம்", "Getting down at": "இறங்கும் இடம்", "Arrival date": "வருகை தேதி", "Arrival time": "வருகை நேரம்",
+  "Start time": "புறப்படும் நேரம்", "Start date": "தொடங்கும் நாள்", Airport: "விமான நிலையம்", "Railway station": "ரயில் நிலையம்", "Bus stand": "பேருந்து நிலையம்", "My own place": "என் ஊரிலிருந்து காரில்", "At Ananta Vihara": "அனந்த விஹாராவிலிருந்து",
   "Need a cab from there?": "அங்கிருந்து கார் வேண்டுமா?", Days: "நாட்கள்", "Want to see": "எதைப் பார்க்க விரும்புகிறீர்கள்", "Add refreshment and rest breaks": "சிற்றுண்டி, ஓய்வு இடைவேளைகளைச் சேர்க்கவும்",
   "Or tell us your plan (type or record a voice note)": "அல்லது உங்கள் திட்டத்தைச் சொல்லுங்கள் (எழுதலாம் அல்லது குரலில் பதிவு செய்யலாம்)",
   "Landing time at the airport": "விமானம் தரையிறங்கும் நேரம்", "Train arrival time at the station": "ரயில் வந்து சேரும் நேரம்", "Bus arrival time at the stand": "பேருந்து வந்து சேரும் நேரம்", "Expected arrival time in Thirukolur": "திருக்கோளூர் வந்து சேரும் நேரம்",
@@ -108,8 +135,8 @@ export const say = (text: string, locale: TripLocale) => (locale === "ta" ? (TA[
 
 const ETA_LABEL: Record<string, string> = { Flight: "Landing time at the airport", Train: "Train arrival time at the station", Bus: "Bus arrival time at the stand", Car: "Expected arrival time in Thirukolur" };
 export function questionLabel(q: Question, a: Answers, locale: TripLocale): string {
-  const label = q.key === "eta" && q.label === "Arrival time" ? (ETA_LABEL[asText(a.vehicle)] ?? q.label) : q.label;
-  return say(label, locale);
+  const label = q.key === "eta" && q.label === "Arrival time" ? (a.start === "stay" ? "Start time" : (ETA_LABEL[asText(a.vehicle)] ?? q.label)) : q.label;
+  return say(q.key === "arrdate" && q.label === "Arrival date" && a.start === "stay" ? "Start date" : label, locale);
 }
 
 /* ------------------------------ Clock ------------------------------ */
@@ -214,6 +241,7 @@ export function applyNote(questions: Question[], answers: Answers, today: string
     got.push(label);
   };
   const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(ta ? "ta-IN" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (n.vehicle) a.start = "";
   if (n.vehicle) set("vehicle", n.vehicle, ta ? say(n.vehicle, "ta") : `by ${n.vehicle.toLowerCase()}`);
   if (n.arrival && ARRIVALS[n.arrival].kind === a.vehicle) set(POINT_KEY[ARRIVALS[n.arrival].kind], n.arrival, say(n.arrival, locale));
   if (n.from && !(n.arrival && n.arrival.toLowerCase().startsWith(n.from.toLowerCase()))) set("from", n.from, ta ? `${n.from} இலிருந்து` : `from ${n.from}`);
@@ -233,10 +261,10 @@ export function applyNote(questions: Question[], answers: Answers, today: string
 
 /* ------------------------------ The plan ------------------------------ */
 
-export interface TripItem { id: string; kind: KbKind; title: string; details: string; hours: string; circuit: string; mins: number | null; visit: number; km: number | null; approved: boolean; ai: boolean }
-export interface PlanItem { m: number; txt: string; sub?: string; kind: "travel" | "stay" | "food" | "break" | "temple"; id?: string; mins?: number }
+export interface TripItem { id: string; kind: KbKind; title: string; details: string; hours: string; circuit: string; mins: number | null; visit: number; km: number | null; approved: boolean; ai: boolean; slug?: string; at?: readonly [lat: number, lng: number] | null }
+export interface PlanItem { m: number; txt: string; sub?: string; kind: "travel" | "stay" | "food" | "break" | "temple"; id?: string; slug?: string; /** Minutes of driving to get here from the stop before. */ mins?: number }
 export interface TripPlan {
-  days: PlanItem[][]; count: number; people: number; vehicle: string; elders: boolean; breaks: boolean; point: string; cab: boolean; from: string;
+  days: PlanItem[][]; count: number; people: number; vehicle: string; elders: boolean; breaks: boolean; point: string; cab: boolean; from: string; start: StartKind;
   arrival: string; checkIn: string; checkOut: string; left: string[]; skipped: number; got: string[]; extra: [string, string][]; answers: Answers;
 }
 
@@ -244,14 +272,14 @@ const TXT = {
   en: {
     land: "Land at {p}", arrive: "Arrive at {p}", busFrom: "Bus from {p}", cab: "Cab pickup · driver arranged by Ananta Vihara", noCab: "Take a cab or auto to Thirukolur", ride: "About {km} km · {t} to the stay",
     onWay: "on the way", home: "Arrive in Thirukolur", homeFrom: "Arrive in Thirukolur from {p}", parking: "Free covered parking at the villa", checkin: "Check in at Ananta Vihara, freshen up", early: "Check in at Ananta Vihara (early check-in on request), freshen up",
-    start: "Start from Ananta Vihara after tea", closed: "Dinner and rest · temples are closed for the night", coffee: "Refreshment break · coffee and snacks", lunch: "Lunch break", rest: "Rest at the villa (temples close in the afternoon)", restTea: "Rest at the villa · tea at 4:30 PM",
+    start: "Start from Ananta Vihara after tea", begin: "Start from Ananta Vihara", end: "Back at Ananta Vihara · trip complete", closed: "Dinner and rest · temples are closed for the night", coffee: "Refreshment break · coffee and snacks", lunch: "Lunch break", rest: "Rest at the villa (temples close in the afternoon)", restTea: "Rest at the villa · tea at 4:30 PM",
     free: "Free day", freeSub: "Rest at the villa, or ask us about places nearby", out: "Check out before you start, keep your luggage in the car", back: "Back at Ananta Vihara · check out by {t}", drop: "Drop at {p} · safe journey", dropCab: "Drop at {p} by cab · safe journey", bye: "Head back home · safe journey",
     night: "Return to Ananta Vihara · dinner and rest", easy: "Return to Ananta Vihara · the rest of the day is free", yes: "Yes",
   },
   ta: {
     land: "{p} வந்து சேர்தல்", arrive: "{p} வந்து சேர்தல்", busFrom: "{p} இலிருந்து பேருந்து", cab: "கார் பிக்கப் · ஓட்டுநரை அனந்த விஹாரா ஏற்பாடு செய்யும்", noCab: "திருக்கோளூருக்கு கார் அல்லது ஆட்டோ", ride: "தங்குமிடத்திற்கு சுமார் {km} கி.மீ · {t}",
     onWay: "வழியில்", home: "திருக்கோளூர் வந்து சேர்தல்", homeFrom: "{p} இலிருந்து திருக்கோளூர் வந்து சேர்தல்", parking: "வில்லாவில் இலவச வாகன நிறுத்தம்", checkin: "அனந்த விஹாராவில் செக்-இன், சிறிது ஓய்வு", early: "அனந்த விஹாராவில் செக்-இன் (முன்கூட்டிய செக்-இன் கேட்டுப் பெறலாம்), சிறிது ஓய்வு",
-    start: "தேநீருக்குப் பின் அனந்த விஹாராவிலிருந்து புறப்பாடு", closed: "இரவு உணவு, ஓய்வு · கோயில்கள் மூடப்பட்டிருக்கும்", coffee: "சிற்றுண்டி இடைவேளை · காபி, சிற்றுண்டி", lunch: "மதிய உணவு இடைவேளை", rest: "வில்லாவில் ஓய்வு (மதியம் கோயில்கள் மூடப்படும்)", restTea: "வில்லாவில் ஓய்வு · 4:30 மணிக்கு தேநீர்",
+    start: "தேநீருக்குப் பின் அனந்த விஹாராவிலிருந்து புறப்பாடு", begin: "அனந்த விஹாராவிலிருந்து புறப்பாடு", end: "அனந்த விஹாராவிற்குத் திரும்புதல் · பயணம் நிறைவு", closed: "இரவு உணவு, ஓய்வு · கோயில்கள் மூடப்பட்டிருக்கும்", coffee: "சிற்றுண்டி இடைவேளை · காபி, சிற்றுண்டி", lunch: "மதிய உணவு இடைவேளை", rest: "வில்லாவில் ஓய்வு (மதியம் கோயில்கள் மூடப்படும்)", restTea: "வில்லாவில் ஓய்வு · 4:30 மணிக்கு தேநீர்",
     free: "ஓய்வு நாள்", freeSub: "வில்லாவில் ஓய்வெடுக்கலாம், அருகிலுள்ள இடங்கள் பற்றி எங்களிடம் கேட்கலாம்", out: "புறப்படும் முன் செக்-அவுட், பைகளை காரில் வைத்துக்கொள்ளவும்", back: "அனந்த விஹாராவிற்குத் திரும்புதல் · {t} மணிக்குள் செக்-அவுட்", drop: "{p} இல் இறக்கிவிடுதல் · நல்ல பயணம்", dropCab: "{p} இல் காரில் இறக்கிவிடுதல் · நல்ல பயணம்", bye: "வீடு திரும்புதல் · நல்ல பயணம்",
     night: "அனந்த விஹாராவிற்குத் திரும்புதல் · இரவு உணவு, ஓய்வு", easy: "அனந்த விஹாராவிற்குத் திரும்புதல் · மீதி நாள் ஓய்வு", yes: "ஆம்",
   },
@@ -270,7 +298,15 @@ export function wantedCircuits(want: string): Circuit[] {
 /** "Srivaikuntam" and "Srivaikundam" are the same town, as are "Thenthiruperai" and "Tentiruperai". */
 const plainName = (s: string) => s.toLowerCase().replace(/h/g, "").replace(/kund/g, "kunt").replace(/[^a-z]/g, "");
 
-const BETWEEN = 15; // minutes allowed between two temples of a circuit
+/** Minutes allowed between two temples when their positions aren't known. */
+const BETWEEN = 15;
+/** Minutes between two temples at a village-road pace: by the measured road, or the straight line with a third added. */
+function between(a: TripItem, b: TripItem): number {
+  const line = a.at && b.at ? (haversineMeters({ lat: a.at[0], lng: a.at[1] }, { lat: b.at[0], lng: b.at[1] }) / 1000) * 1.35 : null;
+  const km = roadKm(a.slug, b.slug) ?? line;
+  if (km === null) return BETWEEN;
+  return Math.max(5, Math.ceil((km * 1.6) / 5) * 5);
+}
 
 export interface TripInput { answers: Answers; questions: Question[]; items: TripItem[]; sources: { inputs: boolean; web: boolean }; today: string; checkInTime: string; checkOutTime: string; locale?: TripLocale; excluded?: string[]; late?: boolean }
 
@@ -290,8 +326,10 @@ export function planTrip(input: TripInput): TripPlan {
   const shown = questions.filter((q) => isShown(q, a, questions));
   const val = (k: string) => (shown.some((q) => q.key === k) ? (a[k] ?? "") : "");
   const str = (k: string) => asText(val(k)).trim();
+  const start = startOf(a);
 
-  for (const q of shown) if (q.required && q.type !== "toggle" && !str(q.key)) throw new TripError(locale === "ta" ? `நிரப்பவும்: ${questionLabel(q, a, locale)}` : `Please fill in: ${questionLabel(q, a, locale)}`, q.key);
+  // Where they come from only matters when they drive from there.
+  for (const q of shown) if (q.required && !(q.key === "from" && start !== "home") && q.type !== "toggle" && !str(q.key)) throw new TripError(locale === "ta" ? `நிரப்பவும்: ${questionLabel(q, a, locale)}` : `Please fill in: ${questionLabel(q, a, locale)}`, q.key);
   const arrival = str("arrdate") || today;
   if (arrival < today) throw new TripError(locale === "ta" ? "வருகை தேதி கடந்துவிட்டது" : "The arrival date has already passed", "arrdate");
 
@@ -302,8 +340,9 @@ export function planTrip(input: TripInput): TripPlan {
   const vehicle = str("vehicle") || "Car";
   const point = vehicle === "Flight" ? str("airport") : vehicle === "Train" ? str("station") : vehicle === "Bus" ? str("busto") : "";
   const A = ARRIVALS[point];
+  const atVilla = start === "stay";
   const cab = vehicle !== "Car" && /^yes/i.test(str("cab"));
-  const from = str("from");
+  const from = atVilla ? "" : str("from");
   const pointName = say(point, locale);
   const late = input.late ? 60 : 0;
 
@@ -323,30 +362,37 @@ export function planTrip(input: TripInput): TripPlan {
 
   let t = minutes(/^\d\d:\d\d/.test(str("eta")) ? str("eta") : "10:30");
   const first: PlanItem[] = [];
+  let ride: number | undefined;
   if (A) {
     first.push({ m: t, txt: put(vehicle === "Flight" ? T.land : T.arrive, { p: pointName }), sub: vehicle === "Bus" && str("busfrom") ? put(T.busFrom, { p: str("busfrom") }) : undefined, kind: "travel" });
     t += vehicle === "Flight" ? 25 : 10;
-    first.push({ m: t, txt: cab ? T.cab : T.noCab, sub: put(T.ride, { km: A.km, t: lasts(A.mins, locale) }), kind: "travel", mins: A.mins });
+    first.push({ m: t, txt: cab ? T.cab : T.noCab, sub: put(T.ride, { km: A.km, t: lasts(A.mins, locale) }), kind: "travel" });
     let rest = A.mins;
     for (const k of queue.filter((x) => A.via?.test(plainName(x.title)))) {
       const leg = Math.round(rest * 0.6);
       if (!openAt(k, t + leg)) continue;
-      first.push({ m: t + leg, txt: k.title, sub: [k.details, T.onWay].filter(Boolean).join(" · "), kind: "temple", id: k.id, mins: leg });
+      first.push({ m: t + leg, txt: k.title, sub: [k.details, T.onWay].filter(Boolean).join(" · "), kind: "temple", id: k.id, slug: k.slug, mins: leg });
       queue = queue.filter((x) => x !== k);
       t += leg + stay(k);
       rest = Math.round(rest * 0.4);
     }
     t += rest;
-  } else first.push({ m: t, txt: from ? put(T.homeFrom, { p: from }) : T.home, sub: vehicle === "Car" ? T.parking : undefined, kind: "travel" });
-  first.push({ m: t, txt: t < minutes(input.checkInTime || "12:00") ? T.early : T.checkin, kind: "stay" });
-  t += elders ? 60 : 45;
+    ride = rest;
+  } else if (atVilla) first.push({ m: t, txt: T.begin, kind: "stay" });
+  else first.push({ m: t, txt: from ? put(T.homeFrom, { p: from }) : T.home, sub: vehicle === "Car" ? T.parking : undefined, kind: "travel" });
+  if (!atVilla) {
+    first.push({ m: t, txt: t < minutes(input.checkInTime || "12:00") ? T.early : T.checkin, kind: "stay", mins: ride });
+    t += elders ? 60 : 45;
+  }
 
   const days: PlanItem[][] = [];
   const out = minutes(input.checkOutTime || "11:00");
   for (let d = 1; d <= count; d++) {
     const last = d === count;
     const day: PlanItem[] = d === 1 ? first : [];
-    let atStay = true;
+    /** The temple they are at, or null at the villa. */
+    let here: TripItem | null = null;
+    const homeLeg = () => here?.mins ?? undefined;
     let ate = false;
     let paused = !breaks;
     if (d > 1) {
@@ -354,7 +400,7 @@ export function planTrip(input: TripInput): TripPlan {
       day.push({ m: t, txt: T.start, kind: "stay" });
     } else if (t >= 1200) {
       day.push({ m: t, txt: T.closed, kind: "food" });
-      if (last) day.push({ m: t + 60, txt: A ? put(cab ? T.dropCab : T.drop, { p: pointName }) : T.bye, kind: "travel" });
+      if (last) day.push({ m: t + 60, txt: A ? put(cab ? T.dropCab : T.drop, { p: pointName }) : atVilla ? T.end : T.bye, kind: atVilla ? "stay" : "travel" });
       days.push(day);
       continue;
     } else if (t < 720) t += late;
@@ -366,13 +412,15 @@ export function planTrip(input: TripInput): TripPlan {
         paused = true;
         continue;
       }
-      const reach = (k: TripItem) => t + (atStay ? k.mins! : BETWEEN);
-      const k = queue.find((x) => openAt(x, reach(x)));
+      const leg = (k: TripItem) => (here ? between(here, k) : k.mins!);
+      const reach = (k: TripItem) => t + leg(k);
+      // The nearest temple that is open when they get there.
+      const k = queue.filter((x) => openAt(x, reach(x))).sort((x, y) => leg(x) - leg(y))[0];
       if (k) {
-        day.push({ m: reach(k), txt: k.title, sub: k.details || undefined, kind: "temple", id: k.id, mins: atStay ? k.mins! : BETWEEN });
+        day.push({ m: reach(k), txt: k.title, sub: k.details || undefined, kind: "temple", id: k.id, slug: k.slug, mins: leg(k) });
         t = reach(k) + stay(k);
         queue = queue.filter((x) => x !== k);
-        atStay = false;
+        here = k;
         continue;
       }
       // Nothing is open right now: wait at the villa for the next opening today, if there is one.
@@ -381,10 +429,10 @@ export function planTrip(input: TripInput): TripPlan {
       const leave = next.at - next.x.mins!;
       if (!ate && t >= 660 && t < 900 && leave >= 870) {
         const at = Math.max(t, 750);
-        day.push(lunchItem(at), { m: at + 60, txt: breaks ? T.restTea : T.rest, kind: "stay" });
+        day.push(lunchItem(at), { m: Math.min(at + 45 + (homeLeg() ?? 15), leave), txt: breaks ? T.restTea : T.rest, kind: "stay", mins: homeLeg() });
         ate = true;
       }
-      atStay = true;
+      here = null;
       t = Math.max(t, leave);
     }
 
@@ -394,9 +442,13 @@ export function planTrip(input: TripInput): TripPlan {
       t = Math.max(t, 540);
     }
     if (last && count > 1) {
-      if (t + 15 <= out) {
-        day.push({ m: t + 15, txt: put(T.back, { t: clock(out, locale) }), kind: "stay" });
-        t += 45;
+      const back = homeLeg() ?? 15;
+      if (atVilla) {
+        // They are staying already, so there is no check-out to plan around.
+      } else if (t + back <= out) {
+        day.push({ m: t + back, txt: put(T.back, { t: clock(out, locale) }), kind: "stay", mins: homeLeg() });
+        t += back + 30;
+        here = null;
       } else day.unshift({ m: 390 + late, txt: T.out, kind: "stay" });
     }
     if (!ate && t >= 690 && t < 900 && (d > 1 || visited)) {
@@ -404,13 +456,15 @@ export function planTrip(input: TripInput): TripPlan {
       day.push(lunchItem(at));
       t = at + 45;
     }
-    const end = Math.min(t + 15, 1260);
-    day.push(last ? { m: end, txt: A ? put(cab ? T.dropCab : T.drop, { p: pointName }) : T.bye, kind: "travel" } : { m: end, txt: end < 1020 ? T.easy : T.night, kind: "stay" });
+    const end = t + (homeLeg() ?? 15);
+    if (last && atVilla) day.push({ m: end, txt: T.end, kind: "stay", mins: homeLeg() });
+    else if (last) day.push({ m: A ? t + 15 + A.mins : t + 15, txt: A ? put(cab ? T.dropCab : T.drop, { p: pointName }) : T.bye, kind: "travel", mins: A?.mins });
+    else day.push({ m: end, txt: end < 1020 ? T.easy : T.night, kind: "stay", mins: homeLeg() });
     days.push(day.map((x, i) => [x, i] as const).sort((x, y) => x[0].m - y[0].m || x[1] - y[1]).map(([x]) => x));
   }
 
   return {
-    days, count, people, vehicle, elders, breaks, point, cab, from, arrival, checkIn: arrival, checkOut: addDays(arrival, Math.max(count - 1, 1)),
+    days, count, people, vehicle, elders, breaks, point, cab, from, start, arrival, checkIn: arrival, checkOut: addDays(arrival, Math.max(count - 1, 1)),
     left: queue.map((k) => k.title), skipped, got,
     extra: shown.filter((q) => !q.system).map((q) => [say(q.label, locale), val(q.key) === true ? T.yes : say(str(q.key), locale)] as [string, string]).filter(([, v]) => v && v !== "false"),
     answers: a,

@@ -2,14 +2,15 @@ import "server-only";
 import { z } from "zod";
 import { db, q, q1 } from "../db";
 import { randomToken } from "../crypto";
-import { haversineMeters, type LatLng } from "@/lib/geo";
+import { STAY_POINT, haversineMeters, type LatLng } from "@/lib/geo";
+import { ARRIVALS } from "@/lib/domain/trip";
 import { isIsoDate } from "@/lib/dates";
 import { listPublicTemples, type Temple } from "./content";
 import { getSettings } from "./settings";
 import { routeBetween, type Leg, type TravelMode } from "./routing";
 
 export const plannerInputSchema = z.object({
-  start: z.string().max(120).default("property"), // "property" or a temple slug
+  start: z.string().max(120).default("property"), // "property", a temple slug, or the name of an airport, station or bus stand
   travelDate: z.string().refine(isIsoDate).optional().or(z.literal("").transform(() => undefined)),
   startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("07:00"),
   travellers: z.coerce.number().int().min(1).max(30).default(2),
@@ -89,8 +90,11 @@ export async function buildPlan(input: PlannerInput): Promise<Plan> {
   if (input.start !== "property" && bySlug.has(input.start)) {
     const t = bySlug.get(input.start)!;
     start = { label: t.name_en, label_ta: t.name_ta, lat: t.latitude, lng: t.longitude, slug: t.slug };
+  } else if (Object.hasOwn(ARRIVALS, input.start)) {
+    const a = ARRIVALS[input.start];
+    start = { label: input.start, label_ta: a.ta, lat: a.at[0], lng: a.at[1] };
   } else {
-    start = { label: p.name, lat: p.latitude, lng: p.longitude };
+    start = { label: p.name, lat: p.latitude ?? STAY_POINT.lat, lng: p.longitude ?? STAY_POINT.lng };
   }
 
   const chosen = [...new Set(input.temples)].map((s) => bySlug.get(s)).filter((t): t is Temple => Boolean(t) && t!.slug !== start.slug);

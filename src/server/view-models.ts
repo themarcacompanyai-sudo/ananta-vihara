@@ -27,7 +27,7 @@ export function roomCard(r: Room, locale: Locale): RoomCardData {
 }
 
 export function distanceLabel(temple: Temple, settings: Settings, dict: Dictionary): string {
-  if (temple.stated_distance_km !== null) return t(dict.temples.distanceStated, { km: temple.stated_distance_km });
+  if (temple.stated_distance_km !== null) return t(dict.temples.distanceStated, { km: temple.stated_distance_km >= 10 ? Math.round(temple.stated_distance_km) : temple.stated_distance_km });
   const p = settings.property;
   if (p.latitude !== null && p.longitude !== null && temple.latitude !== null && temple.longitude !== null) {
     const km = haversineMeters({ lat: p.latitude, lng: p.longitude }, { lat: temple.latitude, lng: temple.longitude }) / 1000;

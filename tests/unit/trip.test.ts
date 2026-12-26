@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_QUESTIONS, TripError, applyNote, clock, defaultAnswers, isShown, planText, planTrip, readHours, readNote, readQuestions, wantedCircuits, type TripInput, type TripItem } from "@/lib/domain/trip";
+import { ARRIVALS, STARTS, DEFAULT_QUESTIONS, TripError, applyNote, clock, defaultAnswers, isShown, planText, planTrip, readHours, readNote, readQuestions, startOf, startPoints, wantedCircuits, withStart, type StartKind, type TripInput, type TripItem } from "@/lib/domain/trip";
 
 const today = "2026-12-20";
 const temple = (id: string, title: string, km: number, extra: Partial<TripItem> = {}): TripItem => ({ id, kind: "temple", title, details: "", hours: "6:00 AM – 12:00 PM, 5:00 PM – 8:30 PM", circuit: "nava_tirupati", mins: km * 2, visit: 35, km, approved: true, ai: false, ...extra });
@@ -82,6 +82,42 @@ describe("planning", () => {
   it("asks for what is missing and refuses past dates", () => {
     expect(() => plan({ from: " " })).toThrow(TripError);
     expect(() => plan({ arrdate: "2026-12-01" })).toThrow(/already passed/);
+  });
+  it("starts from any airport, station, bus stand, their own place or the villa", () => {
+    const base = { ...defaultAnswers(DEFAULT_QUESTIONS, today), from: "" };
+    for (const kind of Object.keys(STARTS) as StartKind[]) {
+      const points = startPoints(kind);
+      expect(points.length > 0).toBe(["airport", "station", "busto"].includes(kind));
+      for (const point of points.length ? points : [undefined]) {
+        const a = withStart(base, kind, point);
+        expect(startOf(a)).toBe(kind);
+        const p = plan({ ...a, from: kind === "home" ? "Madurai" : "" });
+        expect(p.start).toBe(kind);
+        expect(p.point).toBe(point ?? "");
+        if (point) {
+          expect(p.days[0][0].txt).toContain(point);
+          expect(p.days.at(-1)!.at(-1)).toMatchObject({ kind: "travel", mins: ARRIVALS[point].mins });
+        }
+      }
+    }
+    expect(() => plan({ ...withStart(base, "home"), from: "" })).toThrow(TripError);
+  });
+  it("plans around a stay they already have, without check-in or check-out", () => {
+    const p = plan({ ...withStart(defaultAnswers(DEFAULT_QUESTIONS, today), "stay"), from: "", eta: "07:00", days: "2" });
+    const said = p.days.flat().map((x) => x.txt).join(" | ");
+    expect(said).not.toMatch(/check|home/i);
+    expect(p.days[0][0].txt).toBe("Start from Ananta Vihara");
+    expect(p.days[1].at(-1)!.txt).toContain("trip complete");
+    expect(visits(p).length).toBeGreaterThan(5);
+  });
+  it("allows for the real road between temples, and the drive back", () => {
+    const papanasam = temple("a", "Papanasam", 78.8, { slug: "papanasam-papanasanathar", mins: 120 });
+    const cheran = temple("b", "Cheranmahadevi", 56.1, { slug: "cheranmahadevi-kailasanathar", mins: 85 });
+    const p = plan({ ...withStart(defaultAnswers(DEFAULT_QUESTIONS, today), "stay"), from: "", eta: "06:30", days: "1" }, { items: [papanasam, cheran] });
+    const [first, second] = visits(p);
+    expect(first).toMatchObject({ id: "b", mins: 85 });
+    expect(second).toMatchObject({ id: "a", mins: 50 });
+    expect(p.days[0].at(-1)).toMatchObject({ kind: "stay", mins: 120, m: second.m + 35 + 120 });
   });
   it("speaks Tamil", () => {
     const p = plan({ vehicle: "Flight" }, { locale: "ta" });

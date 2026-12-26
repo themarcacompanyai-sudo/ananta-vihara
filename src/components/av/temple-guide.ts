@@ -59,7 +59,7 @@ export function guideTemple(t: Temple, locale: Locale, c = avCopy(locale).guide)
     place: t.town,
     graha: (ta && t.graha_ta) || t.graha_en,
     ...templeTimes(t),
-    dist: home ? c.walk : km === null ? null : fill(c.km, { km: Number.isInteger(km) ? km : km.toFixed(1) }),
+    dist: home ? c.walk : km === null ? null : fill(c.km, { km: km >= 10 ? Math.round(km) : Number(km.toFixed(1)) }),
     home,
   };
 }
