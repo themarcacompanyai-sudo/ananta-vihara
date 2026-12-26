@@ -31,6 +31,17 @@ export function serverlessDatabaseUrl(url: string, onVercel = Boolean(process.en
   return url.replace(/\.pooler\.supabase\.com:5432\//, ".pooler.supabase.com:6543/");
 }
 
+/**
+ * Callers hand JSON columns text that is already JSON, which is what PGlite expects. postgres.js would encode
+ * that text a second time and store one long string, so text goes through as it is.
+ */
+export const jsonType = {
+  to: 3802,
+  from: [114, 3802],
+  serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)),
+  parse: (x: string): unknown => JSON.parse(x),
+};
+
 async function createPostgres(configured: string): Promise<Db> {
   const { default: postgres } = await import("postgres");
   const url = serverlessDatabaseUrl(configured);
@@ -44,6 +55,7 @@ async function createPostgres(configured: string): Promise<Db> {
     ...(/:6543\//.test(url) ? { max_pipeline: 1 } : {}),
     ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require",
     types: {
+      json: jsonType,
       date: { to: DATE_OID, from: [DATE_OID], serialize: (x: string) => x, parse: (x: string) => x },
       int8: { to: INT8_OID, from: [INT8_OID], serialize: (x: number) => String(x), parse: (x: string) => Number(x) },
       numeric: { to: NUMERIC_OID, from: [NUMERIC_OID], serialize: (x: number) => String(x), parse: (x: string) => Number(x) },
