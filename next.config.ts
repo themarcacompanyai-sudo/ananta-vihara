@@ -52,7 +52,12 @@ const nextConfig: NextConfig = {
     const sections = ["accommodation", "account", "book", "booking", "contact", "destinations", "festivals", "journal", "journey-planner", "pay", "pilgrimage-guides", "policies", "rooms", "temples", "travel-guides"];
     return [
       { source: "/", destination: "/en" },
-      ...sections.map(section => ({ source: `/${section}/:path*`, destination: `/en/${section}/:path*` })),
+      // The section page and the pages under it are separate rules. With one ":path*" rule, Vercel answered the
+      // in-app request for sections that have a [slug] page with an error, forcing a full reload.
+      ...sections.flatMap(section => [
+        { source: `/${section}`, destination: `/en/${section}` },
+        { source: `/${section}/:path+`, destination: `/en/${section}/:path+` },
+      ]),
     ];
   },
   async headers() {
