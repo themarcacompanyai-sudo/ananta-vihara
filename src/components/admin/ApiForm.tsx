@@ -56,7 +56,7 @@ export async function apiCall<T = unknown>(url: string, method: string, body?: u
   if (!res.ok) {
     const d = json?.error?.details;
     const detail = Array.isArray(d) && d[0]?.path ? ` (${d[0].path})` : "";
-    throw Object.assign(new Error((json?.error?.message ?? `Request failed (${res.status})`) + detail), { details: d });
+    throw Object.assign(new Error((json?.error?.message ?? `Request failed (${res.status})`) + detail), { details: d, status: res.status });
   }
   return json.data as T;
 }

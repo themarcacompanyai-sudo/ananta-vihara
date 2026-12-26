@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { TripView } from "@/server/services/trip";
 import { apiCall } from "@/components/admin/ApiForm";
 import { Ic } from "@/components/avx/Icon";
 import { toast } from "@/components/avx/toast";
 import { addDays, formatDate } from "@/lib/dates";
+import { JCOPY } from "@/components/journey/copy";
+import { LIKES, likeText, type JourneyAsk, type Like } from "@/lib/domain/journey";
 import { RoadMap } from "./RoadMap";
 import { StartPicker } from "./StartPicker";
 import { PLAN_STYLES, START_KEYS, startOf, applyNote, clock, defaultAnswers, isShown, lasts, planText, questionLabel, say, type Answers, type PlanItem, type PlanStyle, type Question, type TripLocale } from "@/lib/domain/trip";
@@ -32,10 +34,16 @@ interface Recognition { lang: string; interimResults: boolean; onresult: (e: { r
 
 export interface TripStay { checkIn: string; checkOut: string; guests: number; planId: string }
 
-export function TripPlanner({ questions, style: startStyle, today, photos, locale = "en", send, onBook, heading }: {
+/** What the website offers on top of the questions: chosen temples, tastes, a budget and the AI's help. */
+export interface TripExtras { temples: { slug: string; name: string }[]; picked: string[]; places: string[]; ai: boolean }
+
+export function TripPlanner({ questions, style: startStyle, today, photos, locale = "en", send, onBook, heading, extras, around }: {
   questions: Question[]; style: PlanStyle; today: string; photos: string[]; locale?: TripLocale;
   /** Sends the answers to the planner; null when it failed (the caller has shown why). */
   send?: (input: object) => Promise<TripView | null>; onBook: (stay: TripStay) => void; heading: { title: string; text: string };
+  extras?: TripExtras;
+  /** Wraps the written plan, for the website's journey tabs. */
+  around?: (trip: TripView, plan: ReactNode) => ReactNode;
 }) {
   const c = COPY[locale];
   const [answers, setAnswers] = useState<Answers>(() => defaultAnswers(questions, today));
@@ -46,10 +54,24 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
   const [listening, setListening] = useState(false);
+  const [picked, setPicked] = useState<string[]>(extras?.picked ?? []);
+  const [likes, setLikes] = useState<Like[]>([]);
+  const [budget, setBudget] = useState("");
+  const [useAi, setUseAi] = useState(true);
+  const [step, setStep] = useState(0);
+  const j = JCOPY[locale];
   const voice = useRef(false);
   const rec = useRef<Recognition | null>(null);
   const out = useRef<HTMLElement>(null);
   const day = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) => formatDate(d, locale, o);
+
+  // Says what is happening while the guest waits; the AI's advice can take a while.
+  const waiting = busy && Boolean(extras);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, j.steps.length - 1)), 2600);
+    return () => { clearInterval(t); setStep(0); };
+  }, [waiting, j.steps.length]);
 
   async function plan(next: { answers?: Answers; excluded?: string[]; late?: boolean }, fresh: boolean) {
     // The note is read here too, so the form shows what was understood.
@@ -58,7 +80,8 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
     const lt = next.late ?? late;
     setBusy(true);
     setError(null);
-    const input = { answers: a, locale, excluded: ex, late: lt, voice: voice.current, ...(!fresh && trip && { planId: trip.id }) };
+    const journey: JourneyAsk | undefined = extras && { temples: picked, budget: budget ? Math.round(+budget) : null, likes, ai: useAi };
+    const input = { answers: a, locale, excluded: ex, late: lt, voice: voice.current, ...(journey && { journey }), ...(!fresh && trip && { planId: trip.id }) };
     try {
       const t = send ? await send(input) : await apiCall<TripView>("/api/v1/trip", "POST", input);
       if (!t) return;
@@ -122,7 +145,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
         {q.type === "select" ? (
           <select id={ref} value={text} onChange={(e) => set(q.key, e.target.value)}>{q.options.map((o) => <option key={o} value={o}>{say(o, locale)}</option>)}</select>
         ) : (
-          <input id={ref} type={q.type} value={text} required={q.required && !(q.key === "from" && start !== "home")} maxLength={200} placeholder={say(q.ph, locale)} {...(q.type === "number" && { min: 1, max: q.key === "people" ? 30 : undefined })} {...(q.key === "arrdate" && { min: today })} aria-invalid={error?.field === q.key || undefined} onChange={(e) => set(q.key, e.target.value)} />
+          <input id={ref} type={q.type} value={text} required={q.required && !(q.key === "from" && start !== "home")} maxLength={200} placeholder={say(q.ph, locale)} {...(q.type === "number" && { min: 1, max: q.key === "people" ? 30 : undefined })} {...(q.key === "arrdate" && { min: today })} {...(q.key === "from" && extras && { list: "trip-places" })} aria-invalid={error?.field === q.key || undefined} onChange={(e) => set(q.key, e.target.value)} />
         )}
       </div>
     );
@@ -134,6 +157,26 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   const title = P ? put(c.title, { n: P.count }) + (P.point || P.from ? put(c.from, { p: P.point ? say(P.point, locale) : P.from }) : "") : "";
   const cut = (x: PlanItem) => x.kind === "temple" && <button className="linkbtn jp-x" type="button" disabled={busy} aria-label={put(c.remove, { p: x.txt })} title={put(c.remove, { p: x.txt })} onClick={() => void plan({ excluded: [...excluded, x.id!] }, false)}><Ic n="x" /></button>;
   const short = (s: string) => s.split(",")[0];
+
+  const flip = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+  const more = extras && (
+    <div className="jform">
+      <fieldset>
+        <legend>{j.pick}</legend>
+        <p className="hint">{j.pickHint}</p>
+        <div className="jform__temples">{extras.temples.map((t) => <label key={t.slug} className="jform__temple"><input type="checkbox" checked={picked.includes(t.slug)} onChange={() => setPicked(flip(picked, t.slug))} /><span>{t.name}</span></label>)}</div>
+      </fieldset>
+      <fieldset>
+        <legend>{j.likes}</legend>
+        <div className="chips">{(Object.keys(LIKES) as Like[]).map((l) => <button key={l} type="button" className="chip chip--sm" aria-pressed={likes.includes(l)} onClick={() => setLikes(flip(likes, l))}>{likeText(l, locale)}</button>)}</div>
+      </fieldset>
+      <div className="jq-grid">
+        <div className="field jq"><label htmlFor="trip-budget">{j.budget}</label><input id="trip-budget" type="number" inputMode="numeric" min={500} max={5000000} step={1} placeholder={j.budgetPh} value={budget} onChange={(e) => setBudget(e.target.value)} /></div>
+      </div>
+      {extras.ai && <label className="toggle"><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /><span />{j.ai}</label>}
+      <datalist id="trip-places">{extras.places.map((p) => <option key={p} value={p} />)}</datalist>
+    </div>
+  );
 
   const body = () => {
     if (!P) return null;
@@ -158,18 +201,20 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   };
 
   return (
-    <div className="grid g-12">
+    <div className={extras ? "trip-wide" : "grid g-12"}>
       <section className="card card--sandal">
         <div className="card__head"><div><h3>{heading.title}</h3><p>{heading.text}</p></div></div>
         <form className="form" onSubmit={submit}>
           <StartPicker answers={answers} onChange={setAnswers} locale={locale} />
           <div className="jq-grid">{questions.filter((q) => isShown(q, answers, questions) && !START_KEYS.includes(q.key) && !(q.key === "from" && start === "stay")).map(field)}</div>
+          {more}
           {error && <p className="hint" role="alert" style={{ color: "rgb(var(--red))", fontWeight: 600 }}>{error.text}</p>}
           <button className="btn btn--saffron" type="submit" disabled={busy}><Ic n="map" />{busy && !trip ? c.busy : c.go}</button>
+          {waiting && <p className="jform__wait" role="status">{j.steps[step]}</p>}
         </form>
       </section>
       <section className="card" ref={out} aria-live="polite" aria-busy={busy}>
-        {!trip || !P ? <div className="empty"><Ic n="map" /><p>{c.empty}</p></div> : (
+        {!trip || !P ? <div className="empty"><Ic n="map" /><p>{c.empty}</p></div> : (around ?? ((_, x) => x))(trip,
           <>
             <div className="card__head card__head--wrap">
               <div>

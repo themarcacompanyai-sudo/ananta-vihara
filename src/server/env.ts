@@ -46,6 +46,10 @@ const schema = z.object({
   /** Browser key for the home page's satellite map. Public by nature: restrict it to the site's addresses in Google Cloud. */
   NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: z.string().optional(),
   MAPBOX_ACCESS_TOKEN: z.string().optional(),
+  /** Road routing for the animated journey, for places not measured in advance. Your own OSRM server, or empty to switch it off. */
+  OSRM_URL: z.string().trim().default("https://router.project-osrm.org"),
+  /** OSRM's rules ask for a name that identifies the application. */
+  OSRM_USER_AGENT: z.string().trim().default("pilgrimage-journey-planner/1.0"),
 
   // Meta Ads: spend and campaigns (System User token with ads_read), and Instant Form leads (webhook).
   META_AD_ACCOUNT_ID: z.string().trim().optional(),

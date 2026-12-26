@@ -19,11 +19,11 @@ const securityHeaders = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") + forMap("https://maps.googleapis.com https://maps.gstatic.com"),
       "style-src 'self' 'unsafe-inline'" + forMap("https://fonts.googleapis.com"),
-      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com"),
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tiles.maps.eox.at https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com"),
       "media-src 'self' blob:" + (supabaseHost ? ` https://${supabaseHost}` : ""),
       "font-src 'self' data:" + forMap("https://fonts.gstatic.com"),
-      "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:"),
-      ...(googleMap ? ["worker-src 'self' blob:"] : []),
+      "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com https://tiles.openfreemap.org https://tiles.maps.eox.at" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:"),
+      "worker-src 'self' blob:",
       "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com",
       "object-src 'none'",
       "base-uri 'self'",
@@ -34,7 +34,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  serverExternalPackages: ["@electric-sql/pglite", "postgres", "fontkit"],
+  // The PDF's fonts are read at run time, which the build can't see.
+  outputFileTracingIncludes: { "/api/v1/journey/*/pdf": ["./src/server/data/fonts/*.ttf"] },
   poweredByHeader: false,
   // Trailing slashes are handled in redirects() so legacy URLs redirect in one hop.
   skipTrailingSlashRedirect: true,

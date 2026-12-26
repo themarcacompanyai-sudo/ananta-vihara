@@ -8,6 +8,7 @@ import { formatINR } from "@/lib/money";
 import { siteContext } from "@/server/site";
 import { authMode, ensureProfile, getSessionUser } from "@/server/auth/session";
 import { accountBookings, accountProfile, savedItineraries, savedTemples, supportRequests, type AccountBooking } from "@/server/services/account";
+import { savedJourneys } from "@/server/services/journey";
 import { Container, PageSheet } from "@/components/site/Section";
 import { BookingLookup, ProfileForm, SignInForm, SignOutButton, SupportForm } from "@/components/account/forms";
 
@@ -58,7 +59,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   }
 
   await ensureProfile(user);
-  const [bookings, profile, temples, itineraries, requests] = await Promise.all([accountBookings(user), accountProfile(user), savedTemples(user), savedItineraries(user), supportRequests(user)]);
+  const [bookings, profile, temples, itineraries, journeys, requests] = await Promise.all([accountBookings(user), accountProfile(user), savedTemples(user), savedItineraries(user), savedJourneys(user), supportRequests(user)]);
   const today = todayIST();
   const upcoming = bookings.filter((b) => b.check_out >= today && !["cancelled", "expired", "no_show"].includes(b.status)).reverse();
   const past = bookings.filter((b) => !upcoming.includes(b));
@@ -141,8 +142,16 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           </section>
           <section>
             <h2 className="eyebrow mb-4">{A.itineraries}</h2>
-            {itineraries.length ? (
+            {itineraries.length + journeys.length ? (
               <ul className="space-y-2">
+                {journeys.map((x) => (
+                  <li key={x.share_token}>
+                    <Link href={localePath(lang, `/journey-planner/j/${x.share_token}`)} className="font-display text-xl hover:text-forest">
+                      {x.title}
+                    </Link>
+                    <span className="ml-2 text-sm text-stone">{formatDate(x.date, lang)}</span>
+                  </li>
+                ))}
                 {itineraries.map((it) => (
                   <li key={it.share_token}>
                     <Link href={localePath(lang, `/journey-planner/i/${it.share_token}`)} className="font-display text-xl hover:text-forest">

@@ -9,9 +9,12 @@ import { alternates } from "@/server/seo";
 import { Container, PageHero, PageSheet } from "@/components/site/Section";
 import { JourneyPlanner } from "@/components/planner/JourneyPlanner";
 import { listPublishedRooms } from "@/server/services/rooms";
-import { tripReady, tripSetup } from "@/server/services/trip";
+import { tripReady, tripSetup, tripTemples } from "@/server/services/trip";
+import { placeNames } from "@/server/services/places";
+import { integrations } from "@/server/env";
 import { PublicTrip } from "./PublicTrip";
 import "../../avx.css";
+import "../../journey.css";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +31,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const { dict, settings } = await siteContext(lang);
   const [temples, circuits] = await Promise.all([listPublicTemples(), listCircuits()]);
-  const [ready, setup, rooms] = settings.features.journey_planner ? await Promise.all([tripReady(), tripSetup(), listPublishedRooms()]) : [false, null, []];
+  const [ready, setup, rooms, choice] = settings.features.journey_planner ? await Promise.all([tripReady(), tripSetup(), listPublishedRooms(), tripTemples(lang)]) : [false, null, [], []];
   const ta = lang === "ta";
   const slugs = new Set(temples.map((t) => t.slug));
   const initial = (typeof sp.temples === "string" ? sp.temples.split(",") : []).filter((s) => slugs.has(s)).slice(0, 12);
@@ -45,6 +48,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
             today={setup.today}
             photos={rooms.flatMap((r) => r.images.map((i) => i.url)).slice(0, 5)}
             locale={lang}
+            extras={{ temples: choice, picked: initial.filter((s) => choice.some((t) => t.slug === s)), places: placeNames(lang), ai: integrations.gemini() }}
             heading={ta ? { title: "உங்கள் பயணத்தைச் சொல்லுங்கள்", text: "நாள் வாரியாக கோயில் பயணத் திட்டம் தயாராகும்" } : { title: "Tell us about your trip", text: "Get a day-by-day temple plan with timings" }}
           />
         )}

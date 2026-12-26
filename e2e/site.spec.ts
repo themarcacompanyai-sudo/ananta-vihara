@@ -355,3 +355,64 @@ test("A reviewed guide has one canonical section and can be withdrawn", async ({
   }
   expect((await page.request.get(url)).status()).toBe(404);
 });
+
+test("A planned journey plays on the map, prints, and is kept in the guest's account", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await page.goto("/admin/planner");
+  await page.getByRole("button", { name: "Knowledge base", exact: true }).click();
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  while ((await page.getByRole("button", { name: "Unapprove" }).count()) < 3) {
+    const saved = page.waitForResponse((r) => r.url().includes("/console/planner.approve"));
+    await approve.first().click();
+    await saved;
+    await page.waitForTimeout(300);
+  }
+  await page.context().clearCookies();
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+
+  await page.goto("/journey-planner");
+  await page.getByText("Railway station", { exact: true }).click();
+  await page.getByLabel(/Budget for the whole group/).fill("30000");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  const journey = page.locator(".jx");
+  await expect(journey.getByRole("heading", { name: "Estimated cost" })).toBeVisible();
+  await expect(journey).toContainText("Within your budget of ₹30,000");
+
+  const link = await journey.getByRole("link", { name: "Download PDF" }).getAttribute("href");
+  const pdf = await page.request.get(link!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  await journey.getByRole("button", { name: "Preview my journey" }).click();
+  const map = page.getByRole("region", { name: "Animated map of your journey" });
+  await expect(map.locator("canvas")).toBeVisible();
+  const pause = map.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toBeVisible({ timeout: 30_000 });
+  await pause.click();
+  const plan = map.getByRole("button", { name: "Plan", exact: true });
+  if ((await plan.getAttribute("aria-expanded")) === "false") await plan.click();
+  await map.locator(".jmap__side li button", { has: page.locator(".jdot--temple") }).first().click();
+  await expect(map.locator(".jmap__card h4")).toBeVisible();
+  await expect(map.getByRole("link", { name: "Directions" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  for (const name of ["Satellite", "Cinematic"]) {
+    await map.getByRole("button", { name }).click();
+    await expect(map.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".jmap.is-full")).toHaveCount(0);
+
+  // Saving asks for a sign-in, then keeps the journey and lists it.
+  await journey.getByRole("button", { name: "Save to my account" }).click();
+  await page.waitForURL(/\/account\?next=/);
+  await page.locator("form", { has: page.locator('input[type="email"]') }).last().locator('input[type="email"]').fill("pilgrim@example.com");
+  await page.getByRole("button", { name: /sign in|link/i }).last().click();
+  await page.waitForURL(/\/journey-planner\/j\//);
+  await expect(page.getByRole("button", { name: "Saved in your account" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto("/account");
+  await expect(page.locator('a[href*="/journey-planner/j/"]')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});

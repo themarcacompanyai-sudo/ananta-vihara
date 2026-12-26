@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: "./e2e",
   workers: 1,
   timeout: 60000,
-  use: { baseURL, trace: "retain-on-failure", reducedMotion: "reduce" },
+  use: { baseURL, trace: "retain-on-failure", reducedMotion: "reduce", launchOptions: { args: ["--enable-unsafe-swiftshader"] } },
   webServer: {
     command: "npm run start -- -H 127.0.0.1 -p 3487",
     url: baseURL,

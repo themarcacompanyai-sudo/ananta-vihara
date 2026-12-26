@@ -308,7 +308,11 @@ function between(a: TripItem, b: TripItem): number {
   return Math.max(5, Math.ceil((km * 1.6) / 5) * 5);
 }
 
-export interface TripInput { answers: Answers; questions: Question[]; items: TripItem[]; sources: { inputs: boolean; web: boolean }; today: string; checkInTime: string; checkOutTime: string; locale?: TripLocale; excluded?: string[]; late?: boolean }
+export interface TripInput { answers: Answers; questions: Question[]; items: TripItem[]; sources: { inputs: boolean; web: boolean }; today: string; checkInTime: string; checkOutTime: string; locale?: TripLocale; excluded?: string[]; late?: boolean;
+  /** Only these temples, whichever group they are in. */
+  only?: string[];
+  /** Visit in this order where opening hours allow; temples not listed come last. */
+  order?: string[] }
 
 export class TripError extends Error {
   constructor(message: string, readonly field: string) {
@@ -347,7 +351,10 @@ export function planTrip(input: TripInput): TripPlan {
   const late = input.late ? 60 : 0;
 
   const circuits = wantedCircuits(str("want"));
-  const temples = input.items.filter((k) => k.kind === "temple" && (circuits as string[]).includes(k.circuit || "other"));
+  const chosen = input.only?.length ? new Set(input.only) : null;
+  const temples = input.items.filter((k) => k.kind === "temple" && (chosen ? chosen.has(k.id) : (circuits as string[]).includes(k.circuit || "other")));
+  const rank = new Map(input.order?.map((id, i) => [id, i]));
+  const place = (k: TripItem) => rank.get(k.id) ?? Number.MAX_SAFE_INTEGER;
   const usable = temples.filter((k) => k.approved && k.mins != null && (k.ai ? input.sources.web : input.sources.inputs));
   const skipped = temples.filter((k) => !k.approved).length;
   const hours = new Map(usable.map((k) => { const h = readHours(k.hours); return [k.id, h.length ? h : USUAL_HOURS] as const; }));
@@ -414,8 +421,8 @@ export function planTrip(input: TripInput): TripPlan {
       }
       const leg = (k: TripItem) => (here ? between(here, k) : k.mins!);
       const reach = (k: TripItem) => t + leg(k);
-      // The nearest temple that is open when they get there.
-      const k = queue.filter((x) => openAt(x, reach(x))).sort((x, y) => leg(x) - leg(y))[0];
+      // The nearest temple that is open when they get there, or the next in the order asked for.
+      const k = queue.filter((x) => openAt(x, reach(x))).sort((x, y) => place(x) - place(y) || leg(x) - leg(y))[0];
       if (k) {
         day.push({ m: reach(k), txt: k.title, sub: k.details || undefined, kind: "temple", id: k.id, slug: k.slug, mins: leg(k) });
         t = reach(k) + stay(k);

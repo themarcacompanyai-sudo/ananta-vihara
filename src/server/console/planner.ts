@@ -1,3 +1,4 @@
+import { costRatesSchema, DEFAULT_RATES } from "@/lib/domain/journey";
 import "server-only";
 import { z } from "zod";
 import { db, q, q1, type Queryable } from "../db";
@@ -65,7 +66,7 @@ export async function plannerBoard() {
   const rooms = await q<{ url: string }>(`select i.url from room_images i join rooms r on r.id = i.room_id where r.status = 'published' order by r.sort_order, i.is_cover desc, i.sort_order limit 5`);
   return {
     insights: insights(plans.filter((p) => !p.staff)), plans: plans.slice(0, 200), total: plans.length, kb, packages, asked: asked.map((a) => a.question.replace(/\?$/, "")),
-    questions: setup.questions, style: setup.style, sources: setup.sources, contacts: setup.contacts, today: setup.today, photos: rooms.map((r) => r.url), gemini: integrations.gemini(),
+    questions: setup.questions, style: setup.style, sources: setup.sources, contacts: setup.contacts, today: setup.today, photos: rooms.map((r) => r.url), gemini: integrations.gemini(), costs: { ...DEFAULT_RATES, ...(await getSettings()).planner_setup.costs },
   };
 }
 export type PlannerBoard = Awaited<ReturnType<typeof plannerBoard>>;
@@ -174,6 +175,10 @@ Reply with only this JSON: {"items":[{"name":"","kind":"temple|place|restaurant"
   "planner.source": action("planner.manage", z.object({ key: z.enum(["inputs", "db", "web"]), on: z.boolean() }), async (i, { actor }) => {
     const s = await getSettings();
     return saveAll({ planner_setup: { ...s.planner_setup, sources: { ...s.planner_setup.sources, [i.key]: i.on } } }, actor);
+  }),
+  "planner.costs": action("planner.manage", costRatesSchema, async (i, { actor }) => {
+    const s = await getSettings();
+    return saveAll({ planner_setup: { ...s.planner_setup, costs: i } }, actor);
   }),
   "planner.style": action("planner.manage", z.object({ style: z.enum(Object.keys(PLAN_STYLES) as [PlanStyle, ...PlanStyle[]]) }), async (i, { actor }) => {
     const s = await getSettings();

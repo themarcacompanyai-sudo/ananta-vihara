@@ -1,11 +1,18 @@
 import "server-only";
 import { z } from "zod";
 import { q, q1 } from "../db";
+import { randomToken } from "../crypto";
+import { integrations } from "../env";
+import { advise } from "../ai/journey";
+import { buildJourney } from "./journey";
+import { rateLimit } from "./rate-limit";
 import { AppError } from "../errors";
 import { freeUnitCount } from "./availability";
 import { listPublishedRooms } from "./rooms";
 import { getSettings } from "./settings";
 import { todayIST } from "@/lib/dates";
+import { TEMPLE_POINTS } from "@/components/av/temple-points";
+import { journeyAskSchema, likeText, orderHolds, type Journey, type JourneyAi } from "@/lib/domain/journey";
 import { CIRCUITS, KB_KINDS, TripError, clock, planTrip, readQuestions, type Answers, type Circuit, type KbKind, type TripItem, type TripLocale, type TripPlan } from "@/lib/domain/trip";
 
 export interface KbRow {
@@ -55,6 +62,14 @@ export async function tripReady(): Promise<boolean> {
   return (row?.n ?? 0) > 0;
 }
 
+/** The approved temples a guest can ask for by name. */
+export async function tripTemples(locale: TripLocale): Promise<{ slug: string; name: string }[]> {
+  const { sources } = await tripSetup();
+  return (await kbItems())
+    .filter((k) => k.kind === "temple" && k.status === "approved" && k.slug && k.drive_minutes !== null && (isAi(k.source) ? sources.web : sources.inputs))
+    .map((k) => ({ slug: k.slug!, name: (locale === "ta" && k.title_ta) || k.title }));
+}
+
 export const tripSchema = z.object({
   answers: z.record(z.string().max(40), z.union([z.string().max(1200), z.boolean()])).refine((a) => Object.keys(a).length <= 60, "Too many answers"),
   locale: z.enum(["en", "ta"]).default("en"),
@@ -63,26 +78,72 @@ export const tripSchema = z.object({
   voice: z.boolean().default(false),
   /** Set when the guest changes a plan they already have, so it isn't logged twice. */
   planId: z.string().uuid().optional(),
+  /** Set on the website: also put the plan on the map, with costs and the AI's advice. */
+  journey: journeyAskSchema.optional(),
 });
 
 export interface TripView {
   id: string; code: string; plan: TripPlan; rooms: { name: string; free: boolean; max: number }[] | null; contacts: TripContact[]; contactsLater: boolean;
+  /** The animated journey and its private link, when one was asked for. */
+  journey: Journey | null; token: string | null;
 }
 
-export async function makeTrip(input: z.output<typeof tripSchema>, by: { staff: boolean; session?: string }): Promise<TripView> {
+/** Words in a guest's note that ask for a slower trip, so the AI may leave a temple out. */
+const SLOW = /slow|relax|unhurried|easy|peaceful|not too many|few temples|நிதான|மெதுவ|ஓய்வ/i;
+
+export async function makeTrip(input: z.output<typeof tripSchema>, by: { staff: boolean; session?: string; ip?: string }): Promise<TripView> {
   const s = await getSettings();
   const setup = await tripSetup();
   const items = (await kbItems()).map((k) => toItem(k, input.locale));
+  const ask = input.journey;
+  const idOf = new Map(items.filter((k) => k.kind === "temple" && k.slug).map((k) => [k.slug!, k.id]));
+  const ids = (slugs: string[]) => slugs.flatMap((x) => idOf.get(x) ?? []);
+  const run = (o: { only?: string[]; order?: string[] }) =>
+    planTrip({
+      answers: input.answers as Answers, questions: setup.questions, items, sources: setup.sources, today: setup.today, locale: input.locale, excluded: input.excluded, late: input.late,
+      checkInTime: s.booking.check_in_time, checkOutTime: s.booking.check_out_time, ...o,
+    });
+  const picked = ids(ask?.temples ?? []);
   let plan: TripPlan;
   try {
-    plan = planTrip({
-      answers: input.answers as Answers, questions: setup.questions, items, sources: setup.sources, today: setup.today, locale: input.locale, excluded: input.excluded, late: input.late,
-      checkInTime: s.booking.check_in_time, checkOutTime: s.booking.check_out_time,
-    });
+    plan = run({ only: picked });
   } catch (e) {
     if (e instanceof TripError) throw new AppError("validation_error", e.message, 422, { field: e.field });
     throw e;
   }
+
+  let ai: JourneyAi | null = null;
+  let aiState: Journey["aiState"] = "off";
+  if (ask) {
+    // Every temple this trip could visit: the ones in the plan, and the ones there was no time for.
+    const reachable = [...plan.days.flat().filter((x) => x.kind === "temple").map((x) => x.id!), ...items.filter((k) => plan.left.includes(k.title)).map((k) => k.id)];
+    if (input.planId) {
+      // Changing a plan keeps the advice already given, so it stays quick and asks Gemini nothing.
+      const old = await q1<{ ai: JourneyAi | null; state: Journey["aiState"] | null }>(`select journey->'ai' as ai, journey->>'aiState' as state from planner_plans where id = $1 and not staff`, [input.planId]);
+      ai = old?.ai ?? null;
+      aiState = old?.state ?? "off";
+    } else if (ask.ai && integrations.gemini()) {
+      const could = reachable.map((id) => items.find((k) => k.id === id)!).filter((k) => k.slug);
+      const allowed = could.length > 0 && (await rateLimit(`trip-ai:${by.ip ?? "unknown"}`, 10, 3600).then(() => true, () => false));
+      const note = String(plan.answers.free ?? "");
+      const slow = ask.likes.includes("unhurried") || plan.elders || SLOW.test(note);
+      if (allowed)
+        ai = await advise({
+          locale: input.locale, keep: ask.temples, mayDrop: slow, days: plan.count, people: plan.people, elders: plan.elders, budget: ask.budget, note, likes: ask.likes.map((l) => likeText(l, "en")),
+          start: plan.start === "stay" ? "already at the guesthouse" : plan.point || plan.from, vehicle: plan.vehicle, order: could.map((k) => k.slug!),
+          temples: could.map((k) => ({ slug: k.slug!, name: k.title, group: circuitName(k.circuit), km: k.km, visit: k.visit, hours: k.hours, facts: [...(TEMPLE_POINTS[k.slug!]?.en ?? [])].slice(0, 4) })),
+        });
+      aiState = ai ? "used" : "busy";
+    }
+    if (ai?.order.length) {
+      const drop = new Set(ids(ai.drop));
+      const only = reachable.filter((id) => !drop.has(id));
+      const theirs = only.length ? run({ only, order: ids(ai.order) }) : plan;
+      if (orderHolds(plan, theirs, reachable.length - only.length)) plan = theirs;
+      else ai = { ...ai, drop: [] };
+    }
+  }
+  const journey = ask ? await buildJourney(plan, { ask, ai, aiState, items, settings: s, locale: input.locale }) : null;
 
   let rooms: TripView["rooms"] = null;
   if (setup.sources.db) {
@@ -92,12 +153,12 @@ export async function makeTrip(input: z.output<typeof tripSchema>, by: { staff: 
 
   const { answers, ...result } = plan;
   const free = String(answers.free ?? "").slice(0, 1200);
-  const args = [JSON.stringify(input.answers), free, JSON.stringify(answers), JSON.stringify(result), input.voice];
+  const args = [JSON.stringify(input.answers), free, JSON.stringify(answers), JSON.stringify(result), input.voice, journey && JSON.stringify(journey)];
   const saved =
-    (input.planId ? await q1<{ id: string; number: number }>(`update planner_plans set request = $2, free_text = $3, answers = $4, result = $5, voice = $6 where id = $1 and staff = $7 and created_at > now() - interval '1 day' returning id, number`, [input.planId, ...args, by.staff]) : null) ??
-    (await q1<{ id: string; number: number }>(`insert into planner_plans (request, free_text, answers, result, voice, locale, staff, session_id) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, number`, [...args, input.locale, by.staff, by.session ?? ""]));
+    (input.planId ? await q1<{ id: string; number: number; share_token: string | null }>(`update planner_plans set request = $2, free_text = $3, answers = $4, result = $5, voice = $6, journey = $7 where id = $1 and staff = $8 and created_at > now() - interval '1 day' returning id, number, share_token`, [input.planId, ...args, by.staff]) : null) ??
+    (await q1<{ id: string; number: number; share_token: string | null }>(`insert into planner_plans (request, free_text, answers, result, voice, journey, locale, staff, session_id, share_token) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id, number, share_token`, [...args, input.locale, by.staff, by.session ?? "", journey && randomToken(18)]));
   const contacts = setup.contacts === "always" ? await tripContacts() : [];
-  return { id: saved!.id, code: `J${saved!.number}`, plan, rooms, contacts, contactsLater: setup.contacts === "after" && (await tripContacts()).length > 0 };
+  return { id: saved!.id, code: `J${saved!.number}`, plan, rooms, contacts, contactsLater: setup.contacts === "after" && (await tripContacts()).length > 0, journey, token: journey && saved!.share_token };
 }
 
 /** The guest went on to the booking pop-up, or sent a booking from this plan. */

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CostRates } from "@/lib/domain/journey";
 import { useState, type FormEvent } from "react";
 import type { PlannerBoard } from "@/server/console/planner";
 import type { TripView } from "@/server/services/trip";
@@ -167,6 +168,26 @@ function ItemForm({ k, onClose }: { k: Item | null; onClose: () => void }) {
   );
 }
 
+const RATES: [keyof CostRates, string][] = [["cab_km", "Cab, ₹ per km (up to 4 people)"], ["van_km", "Van, ₹ per km (5 or more)"], ["driver_day", "Driver allowance, ₹ per day"], ["fuel_km", "Guest's own car, fuel ₹ per km"], ["food_day", "Food, ₹ per person per day"]];
+
+function Costs({ b }: { b: PlannerBoard }) {
+  const { run, busy } = useConsole();
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void run("planner.costs", Object.fromEntries(RATES.map(([k]) => [k, Number(f.get(k))])), "Cost rates saved");
+  };
+  return (
+    <section className="card">
+      <CardHead title="Cost estimate" text="Used for the estimated trip cost guests see. Room prices come from Rooms and pricing." />
+      <form className="form" onSubmit={save}>
+        <div className="jq-grid">{RATES.map(([k, label]) => <Field key={k} label={label}><input name={k} type="number" min={k === "driver_day" || k === "food_day" ? 0 : 1} max={k.endsWith("_day") ? 10000 : k === "fuel_km" ? 100 : 500} step="0.5" required defaultValue={b.costs[k]} /></Field>)}</div>
+        <button className="btn btn--saffron" type="submit" disabled={busy !== null}>Save rates</button>
+      </form>
+    </section>
+  );
+}
+
 function Setup({ b }: { b: PlannerBoard }) {
   const { run, busy } = useConsole();
   const [edit, setEdit] = useState<Question | "new" | null>(null);
@@ -198,6 +219,7 @@ function Setup({ b }: { b: PlannerBoard }) {
         ))}</ol>
         <p className="hint">Questions marked “used in planning” drive the itinerary, so they can be renamed and reordered but not deleted. Answers to your own questions are saved in the Plans log and shown on the plan.</p>
       </section>
+      <Costs b={b} />
       {edit && <QuestionForm q={edit === "new" ? null : edit} all={b.questions} onClose={() => setEdit(null)} />}
     </div>
   );

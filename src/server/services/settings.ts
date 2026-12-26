@@ -28,7 +28,7 @@ export interface Settings {
   desk: { booking_mode: "both" | "pay"; hold_hours: number; id_delete_days: number; id_delete_days_imported: number };
   automations: Automations;
   seo_engine: { cadence: "daily" | "3_per_week" | "2_per_week" | "weekly"; fact_check: boolean; checks?: Partial<Record<"gbp" | "sitemap" | "cwv" | "reviews" | "bing", "ok" | "mid" | "no">> };
-  planner_setup: { sources: { inputs: boolean; db: boolean; web: boolean }; style: "road" | "timeline" | "table" | "cards" | "route"; contacts: "after" | "always"; questions?: unknown[] };
+  planner_setup: { sources: { inputs: boolean; db: boolean; web: boolean }; style: "road" | "timeline" | "table" | "cards" | "route"; contacts: "after" | "always"; questions?: unknown[]; costs?: import("@/lib/domain/journey").CostRates };
   ads: { capi: boolean; offline: boolean };
   site_copy: import("@/lib/site-copy").CopyOverrides;
 }

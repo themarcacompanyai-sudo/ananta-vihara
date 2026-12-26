@@ -41,11 +41,12 @@ export async function generate(
   prompt: string,
   config: GenerateContentConfig,
   timeoutMs = 110_000,
+  order: string[] = [geminiModel(), geminiFallbackModel()],
 ): Promise<{ text: string; sources: GroundingSource[]; queries: string[]; model: string }> {
   let res: GenerateContentResponse | undefined;
-  let used = geminiModel();
+  let used = order[0];
   const deadline = Date.now() + timeoutMs;
-  const models = [geminiModel(), geminiFallbackModel()].filter((m, i, all) => m && all.indexOf(m) === i);
+  const models = order.filter((m, i, all) => m && all.indexOf(m) === i);
   try {
     for (let m = 0; m < models.length && !res; m++) {
       const last = m === models.length - 1;

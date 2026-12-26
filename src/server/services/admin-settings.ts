@@ -3,6 +3,7 @@
  * break the booking engine (e.g. an advance percentage of 300).
  */
 import { questionSchema } from "@/lib/domain/trip";
+import { costRatesSchema } from "@/lib/domain/journey";
 import { z } from "zod";
 import { q, q1 } from "../db";
 import { AppError, notFound } from "../errors";
@@ -115,6 +116,7 @@ export const SETTING_SCHEMAS = {
     style: z.enum(["road", "timeline", "table", "cards", "route"]),
     contacts: z.enum(["after", "always"]),
     questions: z.array(questionSchema).min(1).max(40).optional(),
+    costs: costRatesSchema.optional(),
   }),
   ads: z.object({ capi: z.boolean(), offline: z.boolean() }),
   site_copy: z.object({ en: z.record(z.string(), z.string()).optional(), ta: z.record(z.string(), z.string()).optional() }),
