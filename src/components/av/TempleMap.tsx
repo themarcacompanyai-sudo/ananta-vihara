@@ -3,10 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { GOOGLE_MAPS_KEY } from "./google-maps";
+import { GoogleLayer } from "./GoogleLayer";
+import { Gopuram } from "./Gopuram";
 import { Icon } from "./Icons";
 import { PhotoCredits } from "./PhotoCredits";
 import type { GuideTemple } from "./temple-guide";
-import { PLACES, picture, project, roadPath, SIZE, STAY_AT, type CircuitKey, type MapPlace } from "./temple-map";
+import { APPROXIMATE, PLACES, picture, project, roadPath, SIZE, STAY_AT, type CircuitKey, type MapPlace } from "./temple-map";
 
 export interface TempleMapCopy {
   mapLabel: string;
@@ -21,6 +24,8 @@ export interface TempleMapCopy {
   satellite: string;
   roads: string;
   photos: string;
+  closer: string;
+  wider: string;
 }
 
 export interface MapTemple extends GuideTemple {
@@ -43,25 +48,26 @@ const STEP_MS = VIEW_MS / 2;
 const HOLD_MS = 25_000;
 const SHAPES = ["wide", "tall"] as const;
 
-/** A drawn gopuram, for the temples without a photograph yet. */
-function Gopuram() {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <circle className="nmap__sun" cx="32" cy="25" r="17" />
-      <g className="nmap__tower">
-        <path d="M31 6h2v5h-2zM26 8h1.6v4H26zM36.400 8H38v4h-1.600z" />
-        <path d="M24 12h16l1.500 6h-19zM21.500 20h21l1.500 7H20zM19 29h26l1.600 8H17.400z" />
-        <path d="M16 39h32v17H37V47a5 5 0 0 0-10 0v9H16z" />
-      </g>
-      <path className="nmap__lamp" d="M32 46c2.200 2.600 2.600 4 2.600 5.200a2.600 2.600 0 0 1-5.200 0c0-1.200.4-2.600 2.600-5.200z" />
-      <path className="nmap__ground" d="M6 56h52v8H6z" />
-    </svg>
-  );
-}
-
 type Placed = MapTemple & { spot: MapPlace };
 
-function MapView({ circuit, spots, active, on, copy, locale, choose }: { circuit: CircuitKey; spots: Placed[]; active: number; on: boolean; copy: TempleMapCopy; locale: "en" | "ta"; choose: (i: number) => void }) {
+interface MapViewProps {
+  circuit: CircuitKey;
+  spots: Placed[];
+  active: number;
+  on: boolean;
+  /** On screen now or next, so its Google picture is worth fetching. */
+  near: boolean;
+  google: "off" | "loading" | "ready";
+  closeUp: boolean;
+  copy: TempleMapCopy;
+  locale: "en" | "ta";
+  choose: (i: number) => void;
+  onGoogle: (state: "ready" | "off") => void;
+}
+
+function MapView({ circuit, spots, active, on, near, google, closeUp, copy, locale, choose, onGoogle }: MapViewProps) {
+  const [wanted, setWanted] = useState(near);
+  if (near && !wanted) setWanted(true);
   const drawn = useMemo(
     () =>
       SHAPES.map((shape) => ({
@@ -77,14 +83,21 @@ function MapView({ circuit, spots, active, on, copy, locale, choose }: { circuit
   const [tx, ty] = pct(drawn[1].stay, "tall");
 
   return (
-    <div className={`nmap__view${on ? " is-on" : ""}`} inert={!on}>
+    <div className={`nmap__view${on ? " is-on" : ""}${google === "ready" ? " is-google" : ""}${closeUp ? " is-close" : ""}`} inert={!on}>
+      {drawn.map(({ shape }) => (
+        <div key={shape} className={`nmap__layer nmap__layer--${shape}`} aria-hidden="true">
+          <Image src={picture(circuit, shape)} alt="" fill sizes={shape === "wide" ? "(min-width: 1280px) 1200px, 100vw" : "100vw"} />
+        </div>
+      ))}
+      {wanted && google !== "off" && (
+        <GoogleLayer circuit={circuit} locale={locale} close={closeUp ? { at: current.spot.at, name: current.name } : null} ready={google === "ready"} onReady={() => onGoogle("ready")} onFail={() => onGoogle("off")} />
+      )}
       {drawn.map(({ shape, roads }) => {
         const { w, h } = SIZE[shape];
         const road = roads[active];
         const [bx, by] = pct(road.mid, shape);
         return (
-          <div key={shape} className={`nmap__layer nmap__layer--${shape}`} aria-hidden="true">
-            <Image src={picture(circuit, shape)} alt="" fill sizes={shape === "wide" ? "(min-width: 1280px) 1200px, 100vw" : "100vw"} />
+          <div key={shape} className={`nmap__layer nmap__layer--${shape} nmap__drawn`} aria-hidden="true">
             <svg className="nmap__svg" viewBox={`0 0 ${w} ${h}`}>
               {roads.map((r, i) => (
                 <path key={spots[i].slug} className="nmap__road" d={r.d} />
@@ -159,6 +172,8 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
   /** Set by a tap: the map keeps still for a while before it carries on. */
   const [held, setHeld] = useState(0);
   /** Where the tour is: which circuit, and which temple of each. */
+  const [google, setGoogle] = useState<("off" | "loading" | "ready")[]>(() => views.map(() => (GOOGLE_MAPS_KEY ? "loading" : "off")));
+  const [closeUp, setCloseUp] = useState(false);
   const [at, setAt] = useState<{ view: number; temple: number[]; half: number }>(() => ({ view: 0, temple: views.map(() => 0), half: 0 }));
 
   useEffect(() => {
@@ -175,7 +190,7 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
     return () => io.disconnect();
   }, []);
 
-  const moving = visible && !paused;
+  const moving = visible && !paused && !closeUp;
   useEffect(() => {
     if (!moving || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (held) {
@@ -194,8 +209,15 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
   const view = views[at.view];
   if (!view) return null;
   const current = view.spots[at.temple[at.view]];
+  const onGoogle = google[at.view] === "ready";
+  const close = closeUp && onGoogle;
+  const zoom = () => {
+    setHeld((n) => n + 1);
+    setCloseUp(!close);
+  };
   const show = (v: number, temple?: number) => {
     setHeld((n) => n + 1);
+    setCloseUp(false);
     setAt((s) => ({ view: v, half: 0, temple: temple === undefined ? s.temple : s.temple.map((t, i) => (i === v ? temple : t)) }));
   };
 
@@ -215,9 +237,9 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
         </div>
       )}
       <div className="nmap__frame">
-        <div className="nmap__stage" ref={stage} role="group" aria-label={copy.mapLabel}>
+        <div className={`nmap__stage${onGoogle ? " has-google" : ""}`} ref={stage} role="group" aria-label={copy.mapLabel}>
           {views.map((v, i) => (
-            <MapView key={v.key} circuit={v.key} spots={v.spots} active={at.temple[i]} on={i === at.view} copy={copy} locale={locale} choose={(t) => show(i, t)} />
+            <MapView key={v.key} circuit={v.key} spots={v.spots} active={at.temple[i]} on={i === at.view} near={seen && (i === at.view || (at.half === 1 && i === (at.view + 1) % views.length))} google={google[i]} closeUp={close && i === at.view} onGoogle={(state) => setGoogle((g) => g.map((x, k) => (state === "off" || k === i ? state : x)))} copy={copy} locale={locale} choose={(t) => show(i, t)} />
           ))}
         </div>
 
@@ -249,6 +271,12 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
               )}
             </dl>
           )}
+          {onGoogle && !APPROXIMATE.has(current.slug) && (
+            <button type="button" className={`nmap__zoom${close ? " is-back" : ""}`} onClick={zoom}>
+              <Icon id={close ? "i-arrow" : "i-pin"} />
+              {close ? copy.wider : copy.closer}
+            </button>
+          )}
           <Link className="nmap__link" href={current.href}>
             {copy.open}
             <Icon id="i-arrow" />
@@ -259,13 +287,19 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
       <div className="nmap__credit">
         <p>
           {copy.note} {copy.satellite}:{" "}
-          <a href="https://cloudless.eox.at" target="_blank" rel="noopener">
-            EOxCloudless
-          </a>{" "}
-          by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017),{" "}
-          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener license">
-            CC BY 4.0
-          </a>
+          {onGoogle ? (
+            "Google"
+          ) : (
+            <>
+              <a href="https://cloudless.eox.at" target="_blank" rel="noopener">
+                EOxCloudless
+              </a>{" "}
+              by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017),{" "}
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener license">
+                CC BY 4.0
+              </a>
+            </>
+          )}
           . {copy.roads}:{" "}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
             © OpenStreetMap contributors

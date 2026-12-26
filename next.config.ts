@@ -3,6 +3,10 @@ import { LEGACY_REDIRECTS } from "./src/lib/legacy-redirects";
 
 const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : undefined;
 
+// Google's map script needs these, and only when its key is set (developers.google.com/maps/documentation/javascript/content-security-policy).
+const googleMap = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY);
+const forMap = (sources: string) => (googleMap ? ` ${sources}` : "");
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
@@ -13,12 +17,13 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : ""),
+      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") + forMap("https://maps.googleapis.com https://maps.gstatic.com"),
+      "style-src 'self' 'unsafe-inline'" + forMap("https://fonts.googleapis.com"),
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.razorpay.com" + (supabaseHost ? ` https://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com"),
       "media-src 'self' blob:" + (supabaseHost ? ` https://${supabaseHost}` : ""),
-      "font-src 'self' data:",
-      "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""),
+      "font-src 'self' data:" + forMap("https://fonts.gstatic.com"),
+      "connect-src 'self' https://*.razorpay.com https://www.google-analytics.com" + (supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : "") + forMap("https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:"),
+      ...(googleMap ? ["worker-src 'self' blob:"] : []),
       "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com",
       "object-src 'none'",
       "base-uri 'self'",

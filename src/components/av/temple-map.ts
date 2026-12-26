@@ -49,6 +49,15 @@ export function project(key: CircuitKey, shape: Shape, [lat, lng]: LatLng): { x:
   return { x: n(w / 2 + (lng - v.lng) * scale), y: n(h / 2 - (north(lat) - north(v.lat)) * scale) };
 }
 
+/** Centre and zoom that make a Google map of this size show exactly the same ground as the picture. */
+export function camera(key: CircuitKey, width: number, height: number): { center: { lat: number; lng: number }; zoom: number } {
+  const v = VIEWS[key][width >= height ? "wide" : "tall"];
+  return { center: { lat: v.lat, lng: v.lng }, zoom: Math.log2((360 * Math.max(width, 1)) / (256 * v.span)) };
+}
+
+/** Temples whose exact spot isn't known, so a close-up would point at the wrong building. */
+export const APPROXIMATE = new Set(["kunnathur-kailasanathar"]);
+
 /** Reads an encoded polyline (five decimals). */
 export function decodeRoad(road: string): LatLng[] {
   const out: LatLng[] = [];

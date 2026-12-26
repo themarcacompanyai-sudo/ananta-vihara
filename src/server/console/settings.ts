@@ -44,6 +44,12 @@ function integrationList(s: Settings): Integration[] {
       "To report bookings back, turn on the Data Manager API in Google Cloud and create a conversion action of the type “Import from clicks”.",
     ], ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_LOGIN_CUSTOMER_ID", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REFRESH_TOKEN", "GOOGLE_LEADS_WEBHOOK_KEY", "GOOGLE_ADS_CONVERSION_ACTION_ID"]),
     item("Google Gemini API", "AI", "Blog drafts and journey plans", "--lotus", "Add API key", integrations.gemini(), ["Create a key at aistudio.google.com. Turn on billing there if you want research with Google Search."], ["GEMINI_API_KEY"]),
+    item("Google Maps", "GM", "Sharper satellite picture on the home page map", "--mist", "Add API key", integrations.googleMap(), [
+      "In console.cloud.google.com make a project, turn on billing and enable the Maps JavaScript API.",
+      `Create an API key. Under Application restrictions choose Websites and add ${app}/* and any other address of the site. Under API restrictions allow only the Maps JavaScript API.`,
+      "Set a budget alert under Billing, so you hear about any charge early.",
+      "Add the key in Vercel, then redeploy. Until then the map shows its built-in satellite picture.",
+    ], ["NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY"]),
     item("Google Search Console", "SC", "Real search queries, rankings, indexing", "--green-s", "Verify site", integrations.searchConsole(), [
       "At search.google.com/search-console add your domain and verify it.",
       `Submit the sitemap: ${app}/sitemap.xml.`,

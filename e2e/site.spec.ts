@@ -267,6 +267,16 @@ test("The satellite map changes between the two temple circuits by itself", asyn
   await expect(page.locator(".nmap__credit")).toContainText("OpenStreetMap contributors");
 });
 
+test("A temple page shows its photograph and five points, in both languages", async ({ page }) => {
+  for (const path of ["/temples/srivaikuntam-kallapiran", "/ta/temples/murappanadu-kailasanathar"]) {
+    await page.goto(path);
+    const box = page.locator(".tpoints");
+    await expect(box.locator("li")).toHaveCount(5);
+    await expect(box.locator(".tpoints__photo :is(img, svg)")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("Ads pages say what is not connected instead of showing made-up numbers", async ({ page }) => {
   await login(page);
   await page.goto("/admin/ads/google");

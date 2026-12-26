@@ -302,3 +302,34 @@ html, body { overflow-x: clip; }
 /* The floating bar would cover the fields of a guest who is paying. */
 body:has(.pay__form) .mbar{display:none}
 @media (max-width:749px){.pay{padding-top:6.5rem}}
+/* Google's satellite picture under the drawn map (only when its key is set) */
+.nmap__google{position:absolute!important;inset:0;opacity:0;transition:opacity .9s var(--ease-standard)}
+.nmap__google.is-ready{opacity:1}
+.nmap__drawn{pointer-events:none;transition:opacity .4s}
+.is-close :is(.nmap__drawn,.nmap__pin,.nmap__stay){opacity:0;visibility:hidden}
+/* Google's logo and terms sit in the bottom corners and must stay in view. */
+.has-google.nmap__stage{border-radius:2rem 2rem .75rem .75rem}
+.has-google~.nmap__card{bottom:2.75rem}
+.nmap__flag{position:absolute;left:0;top:0;width:0;height:0}
+.nmap__flag span{position:absolute;bottom:.75rem;translate:-50% 0;padding:.5rem .875rem;border-radius:999px;border:2px solid #fff;background:rgb(var(--av-navy));color:#fff;font:700 .9375rem/1.2 var(--f-body);white-space:nowrap}
+.nmap__flag::after{content:"";position:absolute;left:-.4375rem;bottom:.0625rem;border:.4375rem solid transparent;border-top-color:#fff;border-bottom:0;height:0}
+.nmap__zoom{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:2.75rem;margin-top:.875rem;padding:.5rem 1rem;border:0;border-radius:999px;background:rgb(var(--av-navy));color:#fff;font:inherit;font-weight:700;font-size:.9375rem;cursor:pointer}
+.nmap__zoom:hover{background:rgb(var(--av-saffron));color:rgb(var(--av-navy))}
+.nmap__zoom:focus-visible{outline:3px solid rgb(var(--av-saffron));outline-offset:2px}
+.nmap__zoom svg{width:1rem;height:1rem;flex:none}
+.nmap__zoom.is-back svg{rotate:180deg}
+/* Temple page: photograph and five points in a saffron box */
+.tpoints{padding-top:1rem;padding-bottom:0}
+.tpoints__card{align-items:center;margin-top:0}
+.tpoints__photo{margin:0;justify-self:center;width:min(100%,28rem);padding:.625rem .625rem .5rem;border-radius:1.5rem;background:#fff;rotate:-2deg;box-shadow:0 22px 36px -18px rgba(var(--av-ink),.5)}
+.tpoints__photo :is(img,svg){display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:1rem;background:rgb(var(--av-saffron-soft))}
+.tpoints__photo figcaption{padding:.5rem .25rem 0;font-size:.75rem;line-height:1.4;color:rgb(var(--av-muted));overflow-wrap:anywhere}
+.tpoints__photo a,.tpoints__src a{text-decoration:underline}
+.tpoints__body{min-width:0}
+.tpoints h2{margin:0 0 1.25rem;font-weight:800;font-size:clamp(1.6rem,3vw,2.5rem);line-height:1.08;letter-spacing:-.03em;color:inherit;text-wrap:balance;overflow-wrap:break-word}
+:lang(ta) .tpoints h2{letter-spacing:0;line-height:1.35}
+.tpoints ol{list-style:none;counter-reset:pt;display:grid;gap:.875rem;margin:0;padding:0}
+.tpoints li{counter-increment:pt;display:grid;grid-template-columns:2.25rem 1fr;gap:.875rem;align-items:start;font-size:1.0625rem;font-weight:500;line-height:1.5}
+.tpoints li::before{content:counter(pt);display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:50%;background:rgb(var(--av-navy));color:rgb(var(--av-saffron));font-weight:700;font-size:1rem}
+.tpoints__src{margin:1.25rem 0 0;font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+@media (min-width:990px){.tpoints__card{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem}}

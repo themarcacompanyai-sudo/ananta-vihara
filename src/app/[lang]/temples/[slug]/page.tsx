@@ -19,6 +19,7 @@ import { getSessionUser } from "@/server/auth/session";
 import { isTempleSaved } from "@/server/services/account";
 import { Icon } from "@/components/av/Icons";
 import { avCopy, waLink } from "@/components/av/copy";
+import { TemplePoints } from "@/components/av/TemplePoints";
 import { TempleGuide } from "@/components/av/TempleGuide";
 import { buildGuide, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
 import { PLACE_COLORS } from "@/components/av/media";
@@ -207,6 +208,8 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
           </div>
         </div>
       </section>
+
+      <TemplePoints slug={temple.slug} name={name} cover={temple.cover_image_url && isAllowedImageSrc(temple.cover_image_url) ? temple.cover_image_url : null} locale={locale} />
 
       <section className="section tbody">
         <div className="wrap tbody__grid">

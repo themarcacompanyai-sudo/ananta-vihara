@@ -45,6 +45,8 @@ const en = {
     satellite: "Satellite picture",
     roads: "Roads and places",
     photos: "Photo credits",
+    closer: "See it from above",
+    wider: "Back to the full map",
   },
   about: {
     eyebrow: "Your peaceful stay in Thirukolur",
@@ -310,6 +312,8 @@ const ta: AvCopy = {
     satellite: "செயற்கைக்கோள் படம்",
     roads: "சாலைகள், இடங்கள்",
     photos: "புகைப்பட உரிமைகள்",
+    closer: "மேலிருந்து பார்க்க",
+    wider: "முழு வரைபடத்துக்குத் திரும்ப",
   },
   about: {
     eyebrow: "திருக்கோளூரில் அமைதியான தங்குமிடம்",

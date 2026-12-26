@@ -43,6 +43,8 @@ const schema = z.object({
 
   MAPS_PROVIDER: z.enum(["none", "google", "mapbox"]).default("none"),
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
+  /** Browser key for the home page's satellite map. Public by nature: restrict it to the site's addresses in Google Cloud. */
+  NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: z.string().optional(),
   MAPBOX_ACCESS_TOKEN: z.string().optional(),
 
   // Meta Ads: spend and campaigns (System User token with ads_read), and Instant Form leads (webhook).
@@ -90,6 +92,7 @@ export const integrations = {
   razorpayWebhook: () => Boolean(env().RAZORPAY_WEBHOOK_SECRET),
   ai: () => Boolean(env().ANTHROPIC_API_KEY),
   gemini: () => Boolean(env().GEMINI_API_KEY),
+  googleMap: () => Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY),
   email: () => Boolean(env().RESEND_API_KEY),
   whatsapp: () => Boolean(env().WHATSAPP_PHONE_NUMBER_ID && env().WHATSAPP_ACCESS_TOKEN),
   routing: () =>

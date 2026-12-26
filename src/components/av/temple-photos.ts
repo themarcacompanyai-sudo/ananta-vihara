@@ -30,3 +30,6 @@ export const TEMPLE_PHOTOS: Record<string, PhotoCredit> = {
 };
 
 export const templePhoto = (slug: string | undefined): string | null => (slug && TEMPLE_PHOTOS[slug] ? `/images/map/temples/${slug}.webp` : null);
+
+/** The same photograph, larger, for the temple's own page. */
+export const largeTemplePhoto = (slug: string): string | null => (TEMPLE_PHOTOS[slug] ? `/images/temples/${slug}.webp` : null);
