@@ -340,3 +340,5 @@ body:has(.pay__form) .mbar{display:none}
 .tpoints li::before{content:counter(pt);display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:50%;background:rgb(var(--av-navy));color:rgb(var(--av-saffron));font-weight:700;font-size:1rem}
 .tpoints__src{margin:1.25rem 0 0;font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
 @media (min-width:990px){.tpoints__card{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem}}
+/* Booking pop-up on phones: room for "Send on WhatsApp" in Tamil beside Back. */
+@media (max-width:30rem){.bk__actions .btn{padding-inline:1rem}}

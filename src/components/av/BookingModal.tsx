@@ -10,6 +10,8 @@ import { track } from "@/components/site/PageViewTracker";
 import { CheckoutError, startCheckout } from "@/components/booking/checkout";
 import { Icon } from "./Icons";
 import { AV_BOOK, type BookStart } from "./AvRuntime";
+import { prepareWhatsApp } from "@/components/booking/whatsapp-tab";
+import { stayRequestMessage } from "@/lib/whatsapp-request";
 import { fill, waLink } from "./copy";
 import { savedAdClick } from "@/components/site/ad-click";
 import { useCopy } from "./CopyProvider";
@@ -41,13 +43,14 @@ type Avail = { state: "idle" | "loading" } | { state: "ok"; quote: Quote } | { s
 /**
  * The three-step booking pop-up from the approved design, working against the live system:
  * real availability and server-side prices, a real booking request (the room is held),
- * then the guest's booking page or online payment where it is enabled.
+ * then the request goes to the property's WhatsApp, or on to online payment where that is enabled.
  */
 export function BookingModal({
   locale,
   rooms,
   times,
   whatsapp,
+  whatsappLabel,
   policyHref,
   paymentsReady,
   requests,
@@ -56,6 +59,7 @@ export function BookingModal({
   rooms: BookRoom[];
   times: { in: string; out: string };
   whatsapp: string;
+  whatsappLabel: string;
   policyHref: string;
   paymentsReady: boolean;
   /** Whether guests may send a request instead of paying the advance. */
@@ -82,7 +86,7 @@ export function BookingModal({
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ reference: string; manage: string; payable: boolean; minutes: number } | null>(null);
+  const [done, setDone] = useState<{ reference: string; manage: string; payable: boolean; minutes: number; wa: string } | null>(null);
   const planId = useRef<string | undefined>(undefined);
   const [shake, setShake] = useState(0);
   const lastFocus = useRef<HTMLElement | null>(null);
@@ -190,6 +194,8 @@ export function BookingModal({
       setError(c.accept);
       return;
     }
+    // Nothing to pay online: the request goes to the property's WhatsApp.
+    const wa = whatsapp && (intent === "request" || !paymentsReady) ? prepareWhatsApp(c.waOpening) : null;
     setBusy(true);
     setError(null);
     try {
@@ -216,17 +222,39 @@ export function BookingModal({
         const issues = json?.error?.details?.issues as { message: string }[] | undefined;
         throw new Error(issues?.[0]?.message ?? json?.error?.message ?? c.error);
       }
-      const d = json.data as { reference: string; token: string; status: string; amountDueNowPaise: number; holdMinutes: number };
+      const d = json.data as { reference: string; token: string; status: string; amountDueNowPaise: number; totalPaise: number; holdMinutes: number };
       track("reservation");
       const payable = paymentsReady && d.status === "pending_payment" && d.amountDueNowPaise > 0;
+      const message = stayRequestMessage(
+        c,
+        {
+          reference: d.reference,
+          room: room.name,
+          checkIn: iso(cin),
+          checkOut: iso(cout),
+          guests: String(g),
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          arrival: form.eta ? eta : "",
+          requests: form.req,
+          totalPaise: d.totalPaise,
+        },
+        locale,
+      );
+      const link = payable ? "" : waLink(whatsapp, message);
+      const manage = `${localePath(locale, `/booking/${d.reference}`)}?token=${encodeURIComponent(d.token)}`;
       setDone({
+        wa: wa ? link : "",
         reference: d.reference,
-        manage: `${localePath(locale, `/booking/${d.reference}`)}?token=${encodeURIComponent(d.token)}`,
+        manage,
         payable,
         minutes: d.holdMinutes,
       });
       sessionStorage.setItem(`av-bk-${d.reference}`, d.token);
+      if (link) wa?.open(link, manage);
+      else wa?.cancel();
     } catch (e) {
+      wa?.cancel();
       setError(e instanceof Error ? e.message : c.error);
     } finally {
       setBusy(false);
@@ -262,7 +290,7 @@ export function BookingModal({
   const labels = [
     [c.cancel, c.toDetails],
     [c.back, c.toReview],
-    [c.back, busy ? c.sending : paymentsReady ? c.payConfirm : c.confirm],
+    [c.back, busy ? c.sending : paymentsReady ? c.payConfirm : whatsapp ? c.waSend : c.confirm],
   ];
   const field = (k: "name" | "phone" | "email") => ({
     value: form[k],
@@ -421,7 +449,7 @@ export function BookingModal({
                 <label className="bk__label" htmlFor="bk-email">{c.email}</label>
                 <input id="bk-email" type="email" autoComplete="email" aria-describedby="bk-email-help" {...field("email")} />
                 <span className="bk__err">{c.emailErr}</span>
-                <small id="bk-email-help" className="bk__help">{c.emailHelp}</small>
+                <small id="bk-email-help" className="bk__help">{paymentsReady ? c.emailHelp : c.waEmailHelp}</small>
               </div>
               <div className="bk__field">
                 <label className="bk__label" htmlFor="bk-eta">{c.eta}</label>
@@ -501,30 +529,38 @@ export function BookingModal({
             </label>
             <p className="bk__note">
               <Icon id="i-chat" />
-              <span>{c.note}</span>
+              <span>{!paymentsReady && whatsapp ? fill(c.waNote, { n: whatsappLabel }) : c.note}</span>
             </p>
           </div>
           <div className={`bk__done${done ? " is-active" : ""}`}>
             <span className="bk__tick">
               <Icon id="i-check" />
             </span>
-            <h3>{done?.payable ? c.heldTitle : c.doneTitle}</h3>
+            <h3>{done?.payable ? c.heldTitle : done?.wa ? c.waDoneTitle : c.doneTitle}</h3>
             {done && (
               <>
-                <p>{done.payable ? fill(c.heldText, { ref: done.reference, n: done.minutes }) : fill(c.doneText, { ref: done.reference })}</p>
+                <p>{done.payable ? fill(c.heldText, { ref: done.reference, n: done.minutes }) : fill(done.wa ? c.waDoneText : c.doneText, { ref: done.reference })}</p>
                 <div className="bk__done-ctas">
                   {done.payable && (
                     <button className="btn btn--saffron" type="button" disabled={busy} onClick={() => void pay()}>
                       {c.pay}
                     </button>
                   )}
-                  <a className="btn" href={done.manage}>
+                  {done.wa && (
+                    <a className="btn btn--saffron" href={done.wa} target="_blank" rel="noopener">
+                      <Icon id="i-wa" />
+                      {c.waAgain}
+                    </a>
+                  )}
+                  <a className={done.wa ? "btn btn--line" : "btn"} href={done.manage}>
                     {c.view}
                   </a>
-                  <a className="btn btn--line" href={waLink(whatsapp, fill(c.waMsg, { ref: done.reference }))} target="_blank" rel="noopener">
-                    <Icon id="i-wa" />
-                    {c.waConfirm}
-                  </a>
+                  {!done.wa && whatsapp && (
+                    <a className="btn btn--line" href={waLink(whatsapp, fill(c.waMsg, { ref: done.reference }))} target="_blank" rel="noopener">
+                      <Icon id="i-wa" />
+                      {c.waConfirm}
+                    </a>
+                  )}
                 </div>
               </>
             )}

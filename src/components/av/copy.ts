@@ -1,3 +1,4 @@
+import { waDigits } from "@/lib/whatsapp-request";
 import type { Locale } from "@/lib/i18n";
 import { withCopy, type CopyOverrides } from "@/lib/site-copy";
 
@@ -174,11 +175,11 @@ const en = {
     guests: "Guests",
     message: "Message",
     messagePh: "Temple visits planned, arrival time, anything we should know",
-    send: "Send enquiry",
+    send: "Send on WhatsApp",
     sending: "Sending…",
     note: "Our team replies by phone or WhatsApp, usually within a few hours.",
-    sent: "Thank you, {name}. Your enquiry is with our team. We'll call or message you soon.",
-    alsoWa: "Also send on WhatsApp",
+    sent: "Thank you, {name}. Your enquiry is saved. Now press send in WhatsApp, and we'll reply in the same chat.",
+    alsoWa: "Open WhatsApp",
     map: "Ananta Vihara on Google Maps",
   },
   footer: {
@@ -265,6 +266,18 @@ const en = {
     pay: "Pay now",
     waConfirm: "Message us on WhatsApp",
     waMsg: "Hi Ananta Vihara! I've just requested a booking. Reference: {ref}",
+    waSend: "Send on WhatsApp",
+    waAgain: "Open WhatsApp",
+    waOpening: "Opening WhatsApp…",
+    waNote: "WhatsApp opens with your booking details already written to {n}. Press send there, and our team replies in the same chat to confirm.",
+    waEmailHelp: "Used to find your booking later",
+    waDoneTitle: "Now press send in WhatsApp",
+    waDoneText: "Your request {ref} is saved and the room is held for you. If WhatsApp did not open, use the button below.",
+    waHello: "Hi Ananta Vihara! I'd like to book a stay.",
+    waAsk: "Please confirm my booking.",
+    waRef: "Booking reference",
+    waName: "Name",
+    waPhone: "Mobile",
     trust: "Direct booking · No booking fees · Real-time availability",
     error: "Something went wrong. Please try again, or message us on WhatsApp.",
   },
@@ -441,11 +454,11 @@ const ta: AvCopy = {
     guests: "விருந்தினர்",
     message: "செய்தி",
     messagePh: "திட்டமிட்ட கோயில் தரிசனம், வருகை நேரம், நாங்கள் அறிய வேண்டியவை",
-    send: "விசாரணையை அனுப்பு",
+    send: "வாட்ஸ்அப்பில் அனுப்பு",
     sending: "அனுப்புகிறது…",
     note: "எங்கள் குழு தொலைபேசி அல்லது வாட்ஸ்அப்பில் சில மணி நேரத்தில் பதில் தரும்.",
-    sent: "நன்றி, {name}. உங்கள் விசாரணை எங்கள் குழுவிடம் சேர்ந்தது. விரைவில் தொடர்புகொள்வோம்.",
-    alsoWa: "வாட்ஸ்அப்பிலும் அனுப்பு",
+    sent: "நன்றி, {name}. உங்கள் விசாரணை பதிவாகியுள்ளது. இப்போது வாட்ஸ்அப்பில் அனுப்பு பொத்தானை அழுத்துங்கள்; அதே உரையாடலில் பதில் தருவோம்.",
+    alsoWa: "வாட்ஸ்அப்பைத் திற",
     map: "கூகுள் வரைபடத்தில் அனந்த விஹாரா",
   },
   footer: {
@@ -532,6 +545,18 @@ const ta: AvCopy = {
     pay: "இப்போது செலுத்து",
     waConfirm: "வாட்ஸ்அப்பில் செய்தி அனுப்பு",
     waMsg: "வணக்கம் அனந்த விஹாரா! இப்போது முன்பதிவு கோரியுள்ளேன். எண்: {ref}",
+    waSend: "வாட்ஸ்அப்பில் அனுப்பு",
+    waAgain: "வாட்ஸ்அப்பைத் திற",
+    waOpening: "வாட்ஸ்அப் திறக்கிறது…",
+    waNote: "உங்கள் முன்பதிவு விவரங்களுடன் {n} எண்ணுக்கு வாட்ஸ்அப் திறக்கும். அங்கே அனுப்பு பொத்தானை அழுத்துங்கள்; அதே உரையாடலில் எங்கள் குழு உறுதிசெய்யும்.",
+    waEmailHelp: "உங்கள் முன்பதிவைப் பிறகு தேட உதவும்",
+    waDoneTitle: "வாட்ஸ்அப்பில் அனுப்பு பொத்தானை அழுத்துங்கள்",
+    waDoneText: "உங்கள் கோரிக்கை {ref} பதிவாகியுள்ளது; அறை உங்களுக்காக வைக்கப்பட்டுள்ளது. வாட்ஸ்அப் திறக்கவில்லை என்றால் கீழே உள்ள பொத்தானை அழுத்துங்கள்.",
+    waHello: "வணக்கம் அனந்த விஹாரா! தங்குவதற்கு முன்பதிவு செய்ய விரும்புகிறேன்.",
+    waAsk: "என் முன்பதிவை உறுதிசெய்யுங்கள்.",
+    waRef: "முன்பதிவு எண்",
+    waName: "பெயர்",
+    waPhone: "கைப்பேசி",
     trust: "நேரடி முன்பதிவு · கட்டணம் இல்லை · உடனடி இருப்பு",
     error: "ஏதோ தவறு நடந்தது. மீண்டும் முயலுங்கள், அல்லது வாட்ஸ்அப்பில் செய்தி அனுப்புங்கள்.",
   },
@@ -549,6 +574,5 @@ export function fill(text: string, vars: Record<string, string | number>): strin
 
 /** A WhatsApp link with a prefilled message. */
 export function waLink(number: string, message?: string): string {
-  const digits = number.replace(/\D/g, "");
-  return `https://wa.me/${digits}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
+  return `https://wa.me/${waDigits(number)}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
 }

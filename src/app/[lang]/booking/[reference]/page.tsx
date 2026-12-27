@@ -11,6 +11,9 @@ import { integrations } from "@/server/env";
 import { tripContacts } from "@/server/services/trip";
 import { Container, PageSheet } from "@/components/site/Section";
 import { CancelBooking, PayNow } from "@/components/booking/BookingActions";
+import { WhatsAppRequest } from "@/components/booking/WhatsAppRequest";
+import { avCopy, fill, waLink } from "@/components/av/copy";
+import { stayRequestMessage, waLabel } from "@/lib/whatsapp-request";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +49,29 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const invoiceReady = ["confirmed", "checked_in", "checked_out"].includes(b.status);
   const contact = settings.contact;
+  const bk = avCopy(lang, settings.site_copy).bk;
+  const whatsapp = contact.whatsapp || contact.phones[0] || "";
+  const requestLink =
+    b.status === "requested" && whatsapp
+      ? waLink(
+          whatsapp,
+          stayRequestMessage(
+            bk,
+            {
+              reference: b.reference,
+              room: roomName,
+              checkIn: b.check_in,
+              checkOut: b.check_out,
+              guests: t(d.guestsSummary, { a: b.adults, c: b.children }),
+              name: b.guest_name,
+              phone: b.guest_phone ?? "",
+              requests: b.special_requests,
+              totalPaise: b.total_paise,
+            },
+            lang,
+          ),
+        )
+      : "";
   // Drivers, priests and vendors who agreed to share their number, once the stay is confirmed.
   const helpers = ["confirmed", "checked_in"].includes(b.status) ? await tripContacts() : [];
 
@@ -87,6 +113,14 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             </dl>
             <p className="mt-6 border-t border-mist pt-4 text-sm text-stone">{b.guest_name}</p>
           </section>
+
+          {requestLink && (
+            <section className="rounded-lg border border-gold/40 bg-cream p-8">
+              <h2 className="type-card">{bk.waSend}</h2>
+              <p className="mt-3 mb-5 text-sm">{fill(bk.waNote, { n: waLabel(whatsapp, contact.phones) })}</p>
+              <WhatsAppRequest href={requestLink} label={bk.waAgain} />
+            </section>
+          )}
 
           {holdActive && due > 0 && (
             <section className="rounded-lg border border-gold/40 bg-cream p-8">

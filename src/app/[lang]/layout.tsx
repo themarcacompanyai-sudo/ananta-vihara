@@ -22,6 +22,7 @@ import { IconSprite } from "@/components/av/Icons";
 import { Announce, MobileBar, SiteHeader, type ChromeContact } from "@/components/av/Chrome";
 import { SiteFooter } from "@/components/av/SiteFooter";
 import { AvRuntime } from "@/components/av/AvRuntime";
+import { waLabel } from "@/lib/whatsapp-request";
 import { BookingModal, type BookRoom } from "@/components/av/BookingModal";
 import { GalleryModal, type PhotoSet } from "@/components/av/GalleryModal";
 import { avCopy } from "@/components/av/copy";
@@ -61,7 +62,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const callPhone = phones[1] ?? phones[0] ?? "";
   const contact: ChromeContact = {
     whatsapp,
-    whatsappLabel: phones[0] ?? whatsapp,
+    whatsappLabel: waLabel(whatsapp, phones),
     phone: callPhone,
     phoneLabel: callPhone.replace(/^\+91\s*/, ""),
     checkIn: clock(settings.booking.check_in_time),
@@ -112,6 +113,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
           rooms={bookRooms}
           times={{ in: contact.checkIn, out: contact.checkOut }}
           whatsapp={whatsapp}
+          whatsappLabel={contact.whatsappLabel}
           policyHref={localePath(lang, "/policies/cancellation")}
           paymentsReady={integrations.razorpay()}
           requests={settings.desk.booking_mode === "both"}

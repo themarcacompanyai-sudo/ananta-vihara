@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { type BrowserContext, test, expect, type Page } from "@playwright/test";
 const root = "/api/v1/admin";
 const headers = { Origin: "http://127.0.0.1:3487" };
 type Cookies = Awaited<ReturnType<ReturnType<Page["context"]>["cookies"]>>;
@@ -287,9 +287,52 @@ test("Ads pages say what is not connected instead of showing made-up numbers", a
   expect((await page.request.post(root + "/console/ads.report-google", { headers, data: { on: true } })).status()).toBe(403);
 });
 
-test("Guest can request an available room and reach the private booking page", async ({
+const WHATSAPP = /^https:\/\/wa\.me\/91\d{10}\?text=/;
+/** Stands in for WhatsApp, so no test ever reaches the real number. */
+const fakeWhatsApp = (context: BrowserContext) =>
+  context.route("https://wa.me/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>WhatsApp</title>" }));
+
+test("The booking pop-up sends the request to WhatsApp on a phone", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await fakeWhatsApp(context);
+  const page = await context.newPage();
+  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await page.goto("/ta");
+  await expect(async () => {
+    await page.locator("[data-book]:visible").first().click();
+    await expect(page.locator(".bk.is-open")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  const bk = page.locator(".bk");
+  await bk.locator('input[type="date"]').first().fill(day(41));
+  await expect(bk.locator(".bk__total b")).toContainText("₹");
+  const next = bk.locator(".bk__actions .btn--saffron");
+  await next.click();
+  await bk.locator("#bk-name").fill("Phone Guest");
+  await bk.locator("#bk-phone").fill("9000000001");
+  await bk.locator("#bk-email").fill("phone@example.test");
+  await next.click();
+  await bk.locator('input[type="checkbox"]').check();
+  await next.click();
+  await expect(page).toHaveURL(WHATSAPP, { timeout: 15000 });
+  const text = new URL(page.url()).searchParams.get("text")!;
+  expect(text).toMatch(/AV-/);
+  expect(text).toContain("Phone Guest");
+  expect(text).toContain("9000000001");
+  expect(text).not.toContain("token");
+  expect(context.pages()).toHaveLength(1);
+  // Back from WhatsApp, the guest sees the booking.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ta\/booking\/AV-.*token=/);
+  await expect(page.locator("main h1")).toBeInViewport();
+  await expect(page.locator("main")).toContainText("AV-");
+  await context.close();
+});
+
+test("Guest can request an available room on WhatsApp and reach the private booking page", async ({
   page,
+  context,
 }) => {
+  await fakeWhatsApp(context);
   const date = (days: number) =>
     new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
   await page.goto(
@@ -308,11 +351,25 @@ test("Guest can request an available room and reach the private booking page", a
     .locator('button[type="submit"]')
     .click();
   await page.locator('main input[type="checkbox"]').first().check();
-  await page
-    .getByRole("button", { name: "Request booking", exact: true })
-    .click();
+  const [chat] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("button", { name: "Send on WhatsApp", exact: true }).click(),
+  ]);
   await expect(page).toHaveURL(/\/booking\/AV-.*token=/, { timeout: 15000 });
   await expect(page.locator("main")).toContainText("AV-");
+  await expect(chat).toHaveURL(WHATSAPP);
+  const reference = /AV-[A-Z0-9]+/.exec(page.url())![0];
+  expect(new URL(chat.url()).searchParams.get("text")).toContain(reference);
+  // The same message stays on the booking page, in case the guest closed WhatsApp.
+  const again = page.getByRole("link", { name: "Open WhatsApp", exact: true });
+  await expect(again).toHaveAttribute("href", WHATSAPP);
+  expect(new URL((await again.getAttribute("href"))!).searchParams.get("text")).toContain(reference);
+  // Where the browser blocked the new tab, the booking page opens WhatsApp itself, once.
+  await chat.close();
+  await page.goto(page.url() + "&send=1");
+  await expect(page).toHaveURL(WHATSAPP);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/booking\/AV-(?!.*send=)/);
 });
 
 test("A reviewed guide has one canonical section and can be withdrawn", async ({

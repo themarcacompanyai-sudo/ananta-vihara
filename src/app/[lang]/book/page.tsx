@@ -6,6 +6,7 @@ import { siteContext } from "@/server/site";
 import { integrations } from "@/server/env";
 import { listPublishedRooms } from "@/server/services/rooms";
 import { Container, PageSheet } from "@/components/site/Section";
+import { waLabel } from "@/lib/whatsapp-request";
 import { BookingFlow } from "@/components/booking/BookingFlow";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/[la
     isIsoDate(checkIn) && isIsoDate(checkOut) && checkOut > checkIn
       ? { checkIn, checkOut, adults: Math.max(1, num(sp.adults, 2, 20)), children: num(sp.children, 0, 20), room }
       : null;
+  const whatsapp = settings.contact.whatsapp || settings.contact.phones[0] || "";
   const rules = lang === "ta" && settings.house_rules.items_ta.length ? settings.house_rules.items_ta : settings.house_rules.items_en;
   const cancellation = lang === "ta" && settings.cancellation.summary_ta ? settings.cancellation.summary_ta : settings.cancellation.summary_en;
 
@@ -57,6 +59,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/[la
           holdMinutes={settings.booking.hold_minutes}
           policies={[...rules, cancellation]}
           paymentsReady={integrations.razorpay()}
+          whatsapp={whatsapp}
+          whatsappLabel={waLabel(whatsapp, settings.contact.phones)}
         />
       </Container>
       </PageSheet>

@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Check, Loader2, Lock, Users } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Lock, MessageCircle, Users } from "lucide-react";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { localePath, t } from "@/lib/i18n";
 import { formatINR } from "@/lib/money";
@@ -15,6 +15,10 @@ import { cn } from "@/lib/cn";
 import type { Quote } from "@/lib/domain/pricing";
 import { SearchWidget } from "./SearchWidget";
 import { CheckoutError, startCheckout } from "./checkout";
+import { prepareWhatsApp } from "./whatsapp-tab";
+import { stayRequestMessage } from "@/lib/whatsapp-request";
+import { useCopy } from "@/components/av/CopyProvider";
+import { fill, waLink } from "@/components/av/copy";
 
 interface Result {
   room: { slug: string; name_en: string; name_ta: string; max_occupancy: number; image: string | null };
@@ -40,6 +44,8 @@ export function BookingFlow({
   holdMinutes,
   policies,
   paymentsReady,
+  whatsapp,
+  whatsappLabel,
 }: {
   locale: Locale;
   dict: Pick<Dictionary, "booking" | "search" | "common" | "rooms">;
@@ -48,8 +54,13 @@ export function BookingFlow({
   holdMinutes: number;
   policies: string[];
   paymentsReady: boolean;
+  whatsapp: string;
+  whatsappLabel: string;
 }) {
   const b = dict.booking;
+  const c = useCopy(locale).bk;
+  // Without online payment the request goes to the property's WhatsApp.
+  const viaWhatsApp = !paymentsReady && Boolean(whatsapp);
   const router = useRouter();
   const [stay, setStay] = useState<Stay | null>(initial);
   const [results, setResults] = useState<Result[] | null>(null);
@@ -101,7 +112,7 @@ export function BookingFlow({
     return () => cancelAnimationFrame(frame);
   }, [initial, search]);
 
-  async function createBooking(): Promise<{ reference: string; token: string; status: string; paymentMode: string; amountDueNowPaise: number }> {
+  async function createBooking(): Promise<{ reference: string; token: string; status: string; paymentMode: string; amountDueNowPaise: number; totalPaise: number }> {
     const res = await fetch("/api/v1/bookings", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -127,19 +138,43 @@ export function BookingFlow({
 
   async function submit() {
     if (!selected || !stay) return;
+    const wa = viaWhatsApp ? prepareWhatsApp(c.waOpening) : null;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       let ref = created;
       let pending = true;
+      let message = "";
       if (!ref) {
         const r = await createBooking();
         ref = { reference: r.reference, token: r.token };
         setCreated(ref); track("reservation");
         pending = r.status === "pending_payment" && r.amountDueNowPaise > 0;
+        message = stayRequestMessage(
+          c,
+          {
+            reference: r.reference,
+            room: name(selected.room),
+            checkIn: stay.checkIn,
+            checkOut: stay.checkOut,
+            guests: t(b.guestsSummary, { a: stay.adults, c: stay.children }),
+            name: guest.fullName.trim(),
+            phone: guest.phone.trim(),
+            requests: guest.specialRequests,
+            totalPaise: r.totalPaise,
+          },
+          locale,
+        );
       }
       const manage = `${localePath(locale, `/booking/${ref.reference}`)}?token=${encodeURIComponent(ref.token)}`;
+      if (wa) {
+        // The booking page opens WhatsApp itself on a phone, or when the browser blocked the new tab.
+        const here = window.matchMedia("(pointer: coarse)").matches;
+        const sent = !here && message !== "" && wa.open(waLink(whatsapp, message));
+        if (!sent) wa.cancel();
+        return router.push(sent ? manage : `${manage}&send=1`);
+      }
       if (!pending || !paymentsReady) return router.push(manage);
       try {
         const outcome = await startCheckout({ reference: ref.reference, token: ref.token, description: `${name(selected.room)} · ${ref.reference}`, locale });
@@ -153,6 +188,7 @@ export function BookingFlow({
         throw e;
       }
     } catch (e) {
+      wa?.cancel();
       setError(e instanceof Error ? e.message : dict.common.error);
     } finally {
       setBusy(false);
@@ -327,12 +363,17 @@ export function BookingFlow({
                 <input type="checkbox" className="mt-1 h-4 w-4 accent-[#123b32]" checked={accept} onChange={(e) => setAccept(e.target.checked)} disabled={!!created} />
                 <span>{b.acceptPolicies}</span>
               </label>
-              {q.payment_mode !== "pay_at_property" && q.due_now_paise > 0 && <p className="mt-6 text-sm text-stone">{t(b.holdNotice, { min: holdMinutes })}</p>}
-              {q.payment_mode !== "pay_at_property" && q.due_now_paise > 0 && !paymentsReady && <p className="mt-3 border-l-2 border-gold bg-cream px-4 py-3 text-sm">{b.payNotConfigured}</p>}
+              {q.payment_mode !== "pay_at_property" && q.due_now_paise > 0 && paymentsReady && <p className="mt-6 text-sm text-stone">{t(b.holdNotice, { min: holdMinutes })}</p>}
+              {q.payment_mode !== "pay_at_property" && q.due_now_paise > 0 && !paymentsReady && !viaWhatsApp && <p className="mt-3 border-l-2 border-gold bg-cream px-4 py-3 text-sm">{b.payNotConfigured}</p>}
+              {viaWhatsApp && <p className="mt-6 border-l-2 border-gold bg-cream px-4 py-3 text-sm">{fill(c.waNote, { n: whatsappLabel })}</p>}
               <button type="button" className="btn btn-gold mt-8 w-full sm:w-auto" disabled={!accept || busy} onClick={submit}>
                 {busy ? (
                   <>
                     <Loader2 size={16} className="animate-spin" /> {b.processing}
+                  </>
+                ) : viaWhatsApp ? (
+                  <>
+                    <MessageCircle size={16} /> {c.waSend}
                   </>
                 ) : q.payment_mode === "pay_at_property" || q.due_now_paise === 0 || !paymentsReady ? (
                   b.requestButton

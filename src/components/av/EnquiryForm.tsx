@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Icon } from "./Icons";
+import { prepareWhatsApp } from "@/components/booking/whatsapp-tab";
 import { fill, waLink, type AvCopy } from "./copy";
 
-/** "Check availability" from the approved design: saved as a real enquiry for the team. */
+/** "Check availability" from the approved design: saved as a real enquiry, then sent on WhatsApp. */
 export function EnquiryForm({ copy, rooms, whatsapp, errorText }: { copy: AvCopy["contact"]; rooms: { slug: string; label: string }[]; whatsapp: string; errorText: string }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ name: string; wa: string } | null>(null);
@@ -16,6 +17,7 @@ export function EnquiryForm({ copy, rooms, whatsapp, errorText }: { copy: AvCopy
     const get = (k: string) => String(f.get(k) ?? "").trim();
     const room = rooms.find((r) => r.slug === get("room"))?.label ?? copy.notSure;
     const message = [`${copy.room}: ${room}`, get("message")].filter(Boolean).join("\n");
+    const wa = whatsapp ? prepareWhatsApp(copy.sending) : null;
     setBusy(true);
     setError(null);
     try {
@@ -45,8 +47,11 @@ export function EnquiryForm({ copy, rooms, whatsapp, errorText }: { copy: AvCopy
         `Guests: ${get("guests")}`,
         get("message") && `Message: ${get("message")}`,
       ].filter(Boolean);
-      setSent({ name: get("name"), wa: waLink(whatsapp, lines.join("\n")) });
+      const link = whatsapp ? waLink(whatsapp, lines.join("\n")) : "";
+      setSent({ name: get("name"), wa: link });
+      wa?.open(link);
     } catch (err) {
+      wa?.cancel();
       setError(err instanceof Error ? err.message : errorText);
     } finally {
       setBusy(false);
@@ -61,10 +66,12 @@ export function EnquiryForm({ copy, rooms, whatsapp, errorText }: { copy: AvCopy
         </span>
         <h3 className="form__title">{copy.formTitle}</h3>
         <p>{fill(copy.sent, { name: sent.name })}</p>
-        <a className="btn btn--line" href={sent.wa} target="_blank" rel="noopener">
-          <Icon id="i-wa" />
-          {copy.alsoWa}
-        </a>
+        {sent.wa && (
+          <a className="btn btn--saffron" href={sent.wa} target="_blank" rel="noopener">
+            <Icon id="i-wa" />
+            {copy.alsoWa}
+          </a>
+        )}
       </div>
     );
 
@@ -119,7 +126,7 @@ export function EnquiryForm({ copy, rooms, whatsapp, errorText }: { copy: AvCopy
         </p>
       )}
       <button className="btn" type="submit" disabled={busy}>
-        <Icon id="i-chat" />
+        <Icon id="i-wa" />
         {busy ? copy.sending : copy.send}
       </button>
       <p className="form__note">{copy.note}</p>

@@ -16,6 +16,7 @@ import { TempleGuide } from "@/components/av/TempleGuide";
 import { TempleMap, type MapCircuit } from "@/components/av/TempleMap";
 import { templePhoto } from "@/components/av/temple-photos";
 import { Rail } from "@/components/av/Rail";
+import { waLabel } from "@/lib/whatsapp-request";
 import { EnquiryForm } from "@/components/av/EnquiryForm";
 import { buildGuide, clock, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
 import { GALLERY_MEDIA, HERO_MEDIA, MARQUEE_MEDIA, MATES_MEDIA, PLACE_COLORS, PLACES_MEDIA, ROOM_COLORS } from "@/components/av/media";
@@ -533,7 +534,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                       </i>
                       <span>
                         <small>{c.contact.whatsapp}</small>
-                        <b>{contact.phones[0] ?? whatsapp}</b>
+                        <b>{waLabel(whatsapp, contact.phones)}</b>
                       </span>
                     </a>
                   </li>

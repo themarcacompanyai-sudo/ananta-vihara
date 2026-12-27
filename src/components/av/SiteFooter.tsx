@@ -1,3 +1,4 @@
+import { waLabel } from "@/lib/whatsapp-request";
 import Image from "next/image";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
@@ -64,7 +65,7 @@ export function SiteFooter({ locale, settings }: { locale: Locale; settings: Set
             <h4>{c.contact}</h4>
             <ul>
               {phone && <li><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone.replace(/^\+91\s*/, "")}</a></li>}
-              {whatsapp && <li><a href={waLink(whatsapp)} target="_blank" rel="noopener">{fill(c.whatsapp, { n: (contact.phones[0] ?? whatsapp).replace(/^\+91\s*/, "") })}</a></li>}
+              {whatsapp && <li><a href={waLink(whatsapp)} target="_blank" rel="noopener">{fill(c.whatsapp, { n: waLabel(whatsapp, contact.phones).replace(/^\+91\s*/, "") })}</a></li>}
               {contact.email && <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
               <li>{[settings.property.locality, settings.property.region, settings.property.postal_code].filter(Boolean).join(", ").replace(/, (\d{6})$/, " $1")}</li>
             </ul>
