@@ -465,6 +465,7 @@ export const en = {
     share: "Share this article",
     copyLink: "Copy link",
     copied: "Link copied",
+    oldSite: "This guide first appeared on our earlier website. Temple timings, phone numbers and distances can change, so please confirm them before you travel.",
     faq: "Frequently asked questions",
     published: "Published",
     updated: "Updated",

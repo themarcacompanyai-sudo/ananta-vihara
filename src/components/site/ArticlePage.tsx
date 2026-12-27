@@ -228,6 +228,11 @@ export async function articlePage({ params }: Props, section: string) {
                   </ol>
                 </details>
               )}
+              {a.from_old_site && (
+                <p className="mb-10 max-w-[68ch] rounded-md border-l-2 border-gold bg-cream px-4 py-3 text-sm">
+                  {B.oldSite}
+                </p>
+              )}
               <div lang={v.lang} className="prose-av">
                 <Markdown source={v.body} />
               </div>

@@ -1,6 +1,7 @@
 import { Map as MapLibreMap, Marker, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from "maplibre-gl";
 import type { Journey } from "@/lib/domain/journey";
 import { arrivalAt, boundsOf, cameraAt, dayStarts, makeFilm, momentAt, sceneAt, turnTo, type Camera, type Film, type LngLat } from "./engine";
+import { ARCGIS_KEY } from "@/lib/satellite";
 import { mapStyle, ROUTE_PAINT, type MapStyle } from "./map-styles";
 import { vehicleLayer, type VehicleLayer } from "./vehicle";
 
@@ -45,6 +46,9 @@ export class JourneyPlayer {
   private whole: Camera = { center: [78, 8.7], zoom: 9, bearing: 0, pitch: 0 };
   private flat: boolean;
   private look: MapStyle;
+  /** Emptied when Esri refuses it, so the satellite look goes back to the free pictures. */
+  private key = ARCGIS_KEY;
+  private sharp = false;
   private route = true;
   private leg = -1;
   private scene = -1;
@@ -64,7 +68,7 @@ export class JourneyPlayer {
     this.car = vehicleLayer({ van: o.journey.people > 4, size: this.narrow ? 50 : 62 });
     const all = this.bounds();
     this.map = new MapLibreMap({
-      container: o.el, style: mapStyle(o.style), bounds: all, fitBoundsOptions: { padding: this.narrow ? 40 : 80 }, maxPitch: 65, minZoom: 2.5, maxZoom: 17,
+      container: o.el, style: mapStyle(o.style, this.key), bounds: all, fitBoundsOptions: { padding: this.narrow ? 40 : 80 }, maxPitch: 65, minZoom: 2.5, maxZoom: 17,
       attributionControl: { compact: true }, cooperativeGestures: true, locale: o.gestures, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), fadeDuration: 150, dragRotate: true,
       // The camera of the opening shot looks at one India, not three.
       renderWorldCopies: false,
@@ -81,7 +85,15 @@ export class JourneyPlayer {
     // On a slow line, start with the route rather than wait for every map picture.
     this.map.once("style.load", () => { this.slow = setTimeout(begin, 3000); });
     let told = false;
+    this.map.on("sourcedata", (e) => {
+      if (e.sourceId === "sat" && e.tile) this.sharp = true;
+    });
     this.map.on("error", (e) => {
+      if (this.key && !this.sharp && (e as { sourceId?: string }).sourceId === "sat") {
+        this.key = "";
+        if (this.look === "satellite") this.map.setStyle(mapStyle("satellite", ""), { diff: false });
+        return;
+      }
       if (told) return;
       told = true;
       console.warn("[journey map]", e.error?.message);
@@ -275,7 +287,7 @@ export class JourneyPlayer {
   setStyle(s: MapStyle) {
     if (s === this.look) return;
     this.look = s;
-    this.map.setStyle(mapStyle(s), { diff: false });
+    this.map.setStyle(mapStyle(s, this.key), { diff: false });
   }
   setFlat(on: boolean) {
     this.flat = on;

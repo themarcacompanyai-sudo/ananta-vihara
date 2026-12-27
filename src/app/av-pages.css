@@ -305,6 +305,13 @@ body:has(.pay__form) .mbar{display:none}
 /* Google's satellite picture under the drawn map (only when its key is set) */
 .nmap__google{position:absolute!important;inset:0;opacity:0;transition:opacity .9s var(--ease-standard)}
 .nmap__google.is-ready{opacity:1}
+.nmap__google--esri{overflow:hidden}
+.nmap__google--esri>img{position:absolute;max-width:none}
+.nmap__move{position:absolute!important;inset:0;opacity:0;pointer-events:none;transition:opacity .4s}
+.nmap__move.is-ready{opacity:1;pointer-events:auto}
+.nmap__flag--mid{left:50%;top:50%}
+.nmap__esri{position:absolute;right:0;bottom:0;max-width:100%;margin:0;padding:.125rem .5rem;border-radius:.375rem 0 0;background:rgba(255,255,255,.82);color:#333;font:400 .6875rem/1.4 var(--f-body)}
+.nmap__esri a{color:inherit;text-decoration:underline}
 .nmap__drawn{pointer-events:none;transition:opacity .4s}
 .is-close :is(.nmap__drawn,.nmap__pin,.nmap__stay){opacity:0;visibility:hidden}
 /* Google's logo and terms sit in the bottom corners and must stay in view. */

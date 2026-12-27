@@ -5,6 +5,18 @@ import { z } from "zod";
  * locally without credentials; each integration reports itself as
  * "not configured" instead of pretending to work.
  */
+/**
+ * The site's own address. On Vercel, a missing or left-over localhost address would put
+ * "localhost" into the sitemap, search results and emailed links, so Vercel's own name for the site is
+ * used instead: the custom domain once one is connected, otherwise the vercel.app address.
+ */
+export function siteAddress(vars: Record<string, string | undefined>): string | undefined {
+  const given = vars.APP_URL?.trim();
+  const host = vars.VERCEL_ENV === "production" ? vars.VERCEL_PROJECT_PRODUCTION_URL : vars.VERCEL_URL;
+  if (!vars.VERCEL || !host) return given || undefined;
+  return given && !/^https?:\/\/(localhost|127\.)/i.test(given) ? given : `https://${host}`;
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_URL: z.string().url().default("http://localhost:3000"),
@@ -45,6 +57,8 @@ const schema = z.object({
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   /** Browser key for the home page's satellite map. Public by nature: restrict it to the site's addresses in Google Cloud. */
   NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: z.string().optional(),
+  /** Browser key for sharp satellite pictures on both maps. Public by nature: limit it to the site's addresses in ArcGIS. */
+  NEXT_PUBLIC_ARCGIS_API_KEY: z.string().optional(),
   MAPBOX_ACCESS_TOKEN: z.string().optional(),
   /** Road routing for the animated journey, for places not measured in advance. Your own OSRM server, or empty to switch it off. */
   OSRM_URL: z.string().trim().default("https://router.project-osrm.org"),
@@ -78,7 +92,7 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse(process.env);
+  const parsed = schema.safeParse({ ...process.env, APP_URL: siteAddress(process.env) });
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`);
   }
@@ -97,6 +111,7 @@ export const integrations = {
   ai: () => Boolean(env().ANTHROPIC_API_KEY),
   gemini: () => Boolean(env().GEMINI_API_KEY),
   googleMap: () => Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY),
+  arcgisMap: () => Boolean(process.env.NEXT_PUBLIC_ARCGIS_API_KEY?.trim()),
   email: () => Boolean(env().RESEND_API_KEY),
   whatsapp: () => Boolean(env().WHATSAPP_PHONE_NUMBER_ID && env().WHATSAPP_ACCESS_TOKEN),
   routing: () =>

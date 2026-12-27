@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ARCGIS_KEY, ESRI_SOURCES } from "@/lib/satellite";
+import { EsriLayer } from "./EsriLayer";
 import { GOOGLE_MAPS_KEY } from "./google-maps";
 import { GoogleLayer } from "./GoogleLayer";
 import { Gopuram } from "./Gopuram";
@@ -10,6 +12,10 @@ import { Icon } from "./Icons";
 import { PhotoCredits } from "./PhotoCredits";
 import type { GuideTemple } from "./temple-guide";
 import { APPROXIMATE, PLACES, picture, project, roadPath, SIZE, STAY_AT, type CircuitKey, type MapPlace } from "./temple-map";
+
+/** Whose sharp picture goes over the bundled one. */
+const SHARP = GOOGLE_MAPS_KEY ? "google" : ARCGIS_KEY ? "esri" : null;
+const SharpLayer = SHARP === "google" ? GoogleLayer : EsriLayer;
 
 export interface TempleMapCopy {
   mapLabel: string;
@@ -55,7 +61,7 @@ interface MapViewProps {
   spots: Placed[];
   active: number;
   on: boolean;
-  /** On screen now or next, so its Google picture is worth fetching. */
+  /** On screen now or next, so its sharp picture is worth fetching. */
   near: boolean;
   google: "off" | "loading" | "ready";
   closeUp: boolean;
@@ -90,7 +96,7 @@ function MapView({ circuit, spots, active, on, near, google, closeUp, copy, loca
         </div>
       ))}
       {wanted && google !== "off" && (
-        <GoogleLayer circuit={circuit} locale={locale} close={closeUp ? { at: current.spot.at, name: current.name } : null} ready={google === "ready"} onReady={() => onGoogle("ready")} onFail={() => onGoogle("off")} />
+        <SharpLayer circuit={circuit} locale={locale} close={closeUp ? { at: current.spot.at, name: current.name } : null} ready={google === "ready"} onReady={() => onGoogle("ready")} onFail={() => onGoogle("off")} />
       )}
       {drawn.map(({ shape, roads }) => {
         const { w, h } = SIZE[shape];
@@ -172,7 +178,7 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
   /** Set by a tap: the map keeps still for a while before it carries on. */
   const [held, setHeld] = useState(0);
   /** Where the tour is: which circuit, and which temple of each. */
-  const [google, setGoogle] = useState<("off" | "loading" | "ready")[]>(() => views.map(() => (GOOGLE_MAPS_KEY ? "loading" : "off")));
+  const [google, setGoogle] = useState<("off" | "loading" | "ready")[]>(() => views.map(() => (SHARP ? "loading" : "off")));
   const [closeUp, setCloseUp] = useState(false);
   const [at, setAt] = useState<{ view: number; temple: number[]; half: number }>(() => ({ view: 0, temple: views.map(() => 0), half: 0 }));
 
@@ -287,8 +293,15 @@ export function TempleMap({ circuits, copy, locale }: { circuits: MapCircuit[]; 
       <div className="nmap__credit">
         <p>
           {copy.note} {copy.satellite}:{" "}
-          {onGoogle ? (
+          {onGoogle && SHARP === "google" ? (
             "Google"
+          ) : onGoogle ? (
+            <>
+              <a href="https://www.esri.com" target="_blank" rel="noopener">
+                Powered by Esri
+              </a>{" "}
+              ({ESRI_SOURCES})
+            </>
           ) : (
             <>
               <a href="https://cloudless.eox.at" target="_blank" rel="noopener">

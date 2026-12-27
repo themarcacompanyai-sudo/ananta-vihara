@@ -44,7 +44,14 @@ function integrationList(s: Settings): Integration[] {
       "To report bookings back, turn on the Data Manager API in Google Cloud and create a conversion action of the type “Import from clicks”.",
     ], ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_LOGIN_CUSTOMER_ID", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REFRESH_TOKEN", "GOOGLE_LEADS_WEBHOOK_KEY", "GOOGLE_ADS_CONVERSION_ACTION_ID"]),
     item("Google Gemini API", "AI", "Blog drafts and journey plans", "--lotus", "Add API key", integrations.gemini(), ["Create a key at aistudio.google.com. Turn on billing there if you want research with Google Search."], ["GEMINI_API_KEY"]),
-    item("Google Maps", "GM", "Sharper satellite picture on the home page map", "--mist", "Add API key", integrations.googleMap(), [
+    item("Satellite pictures (Esri)", "ES", "Sharp satellite pictures on the home page map and the journey planner", "--mist", "Add API key", integrations.arcgisMap(), [
+      "Make a free account at location.arcgis.com and leave pay-as-you-go off. The free plan covers 2 million map pictures a month.",
+      "Open My portal → Content → My content → New item → Developer credentials → API key credentials, and choose Public application.",
+      "Under Privileges tick only Basemaps. Choose an expiry date; the longest is one year.",
+      `Limit the key to the site's address (referrer) ${app}, and any other address of the site. Then generate the key and copy it: it is shown once.`,
+      "Add the key in Vercel, then redeploy. Until then, and if the key expires, the maps show their built-in pictures.",
+    ], ["NEXT_PUBLIC_ARCGIS_API_KEY"]),
+    item("Google Maps", "GM", "Optional: Google's picture on the home page map instead of Esri's", "--mist", "Add API key", integrations.googleMap(), [
       "In console.cloud.google.com make a project, turn on billing and enable the Maps JavaScript API.",
       `Create an API key. Under Application restrictions choose Websites and add ${app}/* and any other address of the site. Under API restrictions allow only the Maps JavaScript API.`,
       "Set a budget alert under Billing, so you hear about any charge early.",

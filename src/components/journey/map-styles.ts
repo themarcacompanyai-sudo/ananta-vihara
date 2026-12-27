@@ -1,8 +1,9 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { ARCGIS_KEY, esriSource } from "@/lib/satellite";
 
 /**
  * The three looks of the journey map. Vector tiles: OpenFreeMap (free for commercial use, no key).
- * Satellite: EOxCloudless 2016, CC BY 4.0. National borders are left out on purpose: OpenStreetMap does
+ * Satellite: Esri's sharp pictures when its key is set, otherwise EOxCloudless 2016, CC BY 4.0. National borders are left out on purpose: OpenStreetMap does
  * not draw India's as the Survey of India does, and a pilgrimage map doesn't need them.
  */
 export const MAP_STYLES = { traditional: { en: "Traditional", ta: "பாரம்பரியம்" }, satellite: { en: "Satellite", ta: "செயற்கைக்கோள்" }, cinematic: { en: "Cinematic", ta: "திரைக்காட்சி" } } as const;
@@ -65,17 +66,17 @@ function drawn(p: Paint): LayerSpecification[] {
   ];
 }
 
-export function mapStyle(kind: MapStyle): StyleSpecification {
+export function mapStyle(kind: MapStyle, key = ARCGIS_KEY): StyleSpecification {
   const base = { version: 8 as const, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" };
   const osm = { type: "vector" as const, url: "https://tiles.openfreemap.org/planet", attribution: OSM };
   if (kind !== "satellite") return { ...base, sources: { osm }, layers: drawn(PAINTS[kind]) };
   return {
     ...base,
-    sources: { osm, sat: { type: "raster", tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"], tileSize: 256, maxzoom: 14, attribution: EOX } },
+    sources: { osm, sat: key ? esriSource(key) : { type: "raster", tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"], tileSize: 256, maxzoom: 14, attribution: EOX } },
     layers: [
       { id: "land", type: "background", paint: { "background-color": "#0d2530" } },
-      // The pictures are dark at village scale; a little light brings out fields and water.
-      { id: "sat", type: "raster", source: "sat", paint: { "raster-brightness-min": 0.06, "raster-contrast": 0.08, "raster-saturation": 0.12, "raster-fade-duration": 200 } },
+      // The 2016 pictures are dark at village scale; a little light brings out fields and water.
+      { id: "sat", type: "raster", source: "sat", paint: key ? { "raster-fade-duration": 200 } : { "raster-brightness-min": 0.06, "raster-contrast": 0.08, "raster-saturation": 0.12, "raster-fade-duration": 200 } },
       { id: "main", type: "line", source: "osm", "source-layer": "transportation", minzoom: 7, filter: main, paint: { "line-color": "#ffffff", "line-opacity": 0.28, "line-width": grow(7, 0.5, 16, 6) } },
       ...labels("#ffffff", "rgba(8,16,24,.85)"),
     ],

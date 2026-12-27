@@ -36,7 +36,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   { kind: "article", source: "/tamirabarani-river", destination: "/destinations/tamirabarani-river", note: "Tamirabarani River: Visitor Guide" },
   { kind: "article", source: "/tiruchendur-murugan-temple", destination: "/journal/tiruchendur-murugan-temple-pilgrim-guide", note: "Tiruchendur Murugan Temple: Overview" },
   { kind: "article", source: "/tuticorin-beach", destination: "/destinations/tuticorin-beach", note: "Thoothukudi (Tuticorin) Beach: Visitor Guide" },
-  { kind: "article", source: "/koonthankulam-bird-sanctuary", destination: "/destinations/koonthankulam-bird-sanctuary", note: "Koonthankulam Bird Sanctuary: Visitor Guide" },
+  { kind: "article", source: "/koonthankulam-bird-sanctuary", destination: "/destinations", note: "Koonthankulam Bird Sanctuary: held back, the old page showed a temple's text" },
   { kind: "article", source: "/courtallam-falls", destination: "/destinations/courtallam-falls", note: "Courtallam Falls: Visitor Guide" },
   { kind: "article", source: "/stay-close-to-vaithamanidhi-perumal-temple-thirukolur-ananta-vihara-just-2-minutes-away-2", destination: "/journal/vaithamanidhi-perumal-temple-thirukolur-guide", note: "duplicate of stay-close-to-vaithamanidhi-perumal-temple-thirukolur-ananta-vihara-just-2-minutes-away" },
   { kind: "page", source: "/about-us", destination: "/", note: "Homepage introduction (About section)" },

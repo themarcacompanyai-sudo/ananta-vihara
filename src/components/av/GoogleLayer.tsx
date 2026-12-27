@@ -12,12 +12,21 @@ export interface CloseUp {
   name: string;
 }
 
+export interface SharpLayerProps {
+  circuit: CircuitKey;
+  locale: "en" | "ta";
+  close: CloseUp | null;
+  ready: boolean;
+  onReady: () => void;
+  onFail: () => void;
+}
+
 /**
  * Google's satellite picture under the drawn roads and photographs. Its centre and zoom match the
  * bundled picture exactly, so everything drawn on top stays in place. In a close-up the visitor can
  * move and zoom it. Until its first tiles are in, and if anything fails, the bundled picture shows.
  */
-export function GoogleLayer({ circuit, locale, close, ready, onReady, onFail }: { circuit: CircuitKey; locale: string; close: CloseUp | null; ready: boolean; onReady: () => void; onFail: () => void }) {
+export function GoogleLayer({ circuit, locale, close, ready, onReady, onFail }: SharpLayerProps) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const tell = useRef({ onReady, onFail });
