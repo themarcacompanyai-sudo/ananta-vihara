@@ -1,9 +1,10 @@
 import { q, q1 } from "../db";
+import { env } from "../env";
 import { getSettings } from "./settings";
 import { todayIST } from "@/lib/dates";
 
 async function demoAllowed(): Promise<boolean> {
-  return process.env.APP_ENV!=="production" && (await getSettings()).features.show_demo_content === true;
+  return env().APP_ENV !== "production" && (await getSettings()).features.show_demo_content === true;
 }
 
 // ---- Temples ----------------------------------------------------------------

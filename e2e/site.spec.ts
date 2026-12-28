@@ -473,3 +473,32 @@ test("A planned journey plays on the map, prints, and is kept in the guest's acc
   await expect(page.locator('a[href*="/journey-planner/j/"]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
+
+for (const width of [1440, 390]) {
+  test("The language button keeps the page, both ways, at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const press = async (lang: "ta" | "en") => {
+      const button = page.locator(`#site-nav .nav__lang[lang="${lang}"]`);
+      if (!(await button.isVisible())) await page.locator('button[aria-controls="site-nav"]').click();
+      await button.click();
+    };
+    for (const path of ["/", "/temples", "/journey-planner"]) {
+      await page.goto(path);
+      await press("ta");
+      await expect(page).toHaveURL(new RegExp(`/ta${path === "/" ? "" : path}$`));
+      await expect(page.locator("html")).toHaveAttribute("lang", "ta");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(/[\u0B80-\u0BFF]/);
+      await press("en");
+      await expect(page).toHaveURL(new RegExp(`:3487${path}$`));
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    }
+    // An article nobody has translated yet stays in the Tamil site.
+    await page.goto("/journal");
+    await page.locator('main a[href*="/demo-planning-a-nava-tirupati-visit"]').first().click();
+    await expect(page).toHaveURL(/demo-planning/);
+    const article = new URL(page.url()).pathname;
+    await press("ta");
+    await expect(page).toHaveURL(new RegExp(`/ta${article}$`));
+    await expect(page.getByText("இந்தக் கட்டுரை தற்போது ஆங்கிலத்தில் மட்டுமே உள்ளது.")).toBeVisible();
+  });
+}

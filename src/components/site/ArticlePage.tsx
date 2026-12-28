@@ -85,8 +85,8 @@ export async function articlePage({ params }: Props, section: string) {
   const a = await getPublishedArticle(slug);
   if (!a) notFound();
   const actual = sectionFor(a.category_slug);
-  if (actual !== section || (lang === "ta" && !a.has_ta))
-    permanentRedirect(localePath(a.has_ta ? lang : "en", `/${actual}/${slug}`));
+  // An untranslated article stays inside the Tamil site, in English with a notice; its canonical is the English page.
+  if (actual !== section) permanentRedirect(localePath(lang, `/${actual}/${slug}`));
   const { dict } = await siteContext(lang);
   const v = view(a, lang);
   const [related, temple, festival] = await Promise.all([

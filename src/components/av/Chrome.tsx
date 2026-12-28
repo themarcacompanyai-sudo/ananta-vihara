@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/i18n";
-import { localePath } from "@/lib/i18n";
+import { localePath, stripLocale } from "@/lib/i18n";
 import { Icon } from "./Icons";
 import { fill, waLink } from "./copy";
 import { useCopy } from "./CopyProvider";
@@ -73,7 +73,8 @@ export function SiteHeader({ locale, contact }: { locale: Locale; contact: Chrom
   const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const other: Locale = locale === "en" ? "ta" : "en";
-  const switchHref = pathname.replace(new RegExp(`^/${locale}(?=/|$)`), `/${other}`);
+  // English addresses carry no /en in the browser, so the prefix is taken off and put on, never swapped.
+  const switchHref = localePath(other, stripLocale(pathname));
 
   useEffect(() => {
     const h = ref.current;

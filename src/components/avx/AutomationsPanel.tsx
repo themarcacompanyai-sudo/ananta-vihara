@@ -19,7 +19,7 @@ function Step({ n, title, on, onToggle, children }: { n: number; title: string; 
   );
 }
 
-export function AutomationsPanel({ saved, connected, email, vars }: { saved: Automations; connected: boolean; email: boolean; vars: Record<string, string> }) {
+export function AutomationsPanel({ saved, connected, email, vars, booking }: { saved: Automations; connected: boolean; email: boolean; vars: Record<string, string>; /** The real booking the preview shows, if there is one. */ booking: string | null }) {
   const { run, busy } = useConsole();
   const [a, setA] = useState(saved);
   const set = <K extends keyof Automations>(k: K, p: Partial<Automations[K]>) => setA((x) => ({ ...x, [k]: { ...x[k], ...p } }));
@@ -80,11 +80,11 @@ export function AutomationsPanel({ saved, connected, email, vars }: { saved: Aut
           </Step>
         </div>
         <section className="card card--sandal wa-prev">
-          <CardHead title="Preview" text="What a guest with a balance due receives" />
+          <CardHead title="Preview" text={booking ? `What the guest of ${booking} would receive` : "What a guest with a balance due receives"} />
           <div className="wa">
             {preview.filter(([on]) => on).map(([, t, time], i) => <div className="wa__msg" key={i} style={{ whiteSpace: "pre-line" }}>{fillTemplate(t, v)}<time>{time}</time></div>)}
           </div>
-          <p className="hint">Variables: {"{name} {room} {balance} {link} {ssid} {pass} {amount} {phone} {review_link}"}. The guest and amounts shown are examples.</p>
+          <p className="hint">Variables: {"{name} {room} {balance} {link} {ssid} {pass} {amount} {phone} {review_link}"}. {booking ? "Nothing is sent from this preview." : "No confirmed booking owes a balance now, so the guest and amounts shown are examples."}</p>
         </section>
       </div>
     </div>

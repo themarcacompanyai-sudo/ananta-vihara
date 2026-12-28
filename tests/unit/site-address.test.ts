@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteAddress } from "@/server/env";
+import { siteAddress, siteStage } from "@/server/env";
 
 const vercel = { VERCEL: "1", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "anantavihara.com", VERCEL_URL: "ananta-abc.vercel.app" };
 
@@ -17,5 +17,19 @@ describe("the site's own address", () => {
   });
   it("leaves the default alone elsewhere", () => {
     expect(siteAddress({})).toBeUndefined();
+  });
+});
+
+describe("the kind of site", () => {
+  it("is never a development copy on Vercel", () => {
+    expect(siteStage(vercel)).toBe("production");
+    expect(siteStage({ ...vercel, APP_ENV: "development" })).toBe("production");
+    expect(siteStage({ ...vercel, VERCEL_ENV: "preview" })).toBe("staging");
+  });
+  it("is what was set otherwise", () => {
+    expect(siteStage({ ...vercel, APP_ENV: "staging" })).toBe("staging");
+    for (const typed of ["Production", " production ", '"production"']) expect(siteStage({ ...vercel, APP_ENV: typed })).toBe("production");
+    expect(siteStage({ APP_ENV: "development" })).toBe("development");
+    expect(siteStage({})).toBeUndefined();
   });
 });

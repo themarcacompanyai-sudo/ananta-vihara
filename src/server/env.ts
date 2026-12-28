@@ -17,6 +17,17 @@ export function siteAddress(vars: Record<string, string | undefined>): string | 
   return given && !/^https?:\/\/(localhost|127\.)/i.test(given) ? given : `https://${host}`;
 }
 
+/**
+ * Which kind of site this is. A site hosted on Vercel is never a development copy: when APP_ENV is missing
+ * or still says "development" there, the live site counts as production and any other deployment as staging.
+ * Typed by hand in a dashboard, so capitals, spaces and quotes around the word are forgiven.
+ */
+export function siteStage(vars: Record<string, string | undefined>): string | undefined {
+  const given = vars.APP_ENV?.replace(/["'\s]/g, "").toLowerCase() || undefined;
+  if (!vars.VERCEL || (given && given !== "development")) return given;
+  return vars.VERCEL_ENV === "production" ? "production" : "staging";
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_URL: z.string().url().default("http://localhost:3000"),
@@ -92,7 +103,7 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (cached) return cached;
-  const parsed = schema.safeParse({ ...process.env, APP_URL: siteAddress(process.env) });
+  const parsed = schema.safeParse({ ...process.env, APP_URL: siteAddress(process.env), APP_ENV: siteStage(process.env) });
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`);
   }
