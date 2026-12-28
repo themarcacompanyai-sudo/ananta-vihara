@@ -187,6 +187,8 @@ export interface Article extends ArticleCard {
   festival_id: string | null;
   tamil_reviewed: boolean;
   updated_at: Date;
+  cover_credit: string;
+  cover_credit_url: string | null;
   sources: { url: string | null; title: string; kind: string }[];
   /** Brought over from the earlier website and not checked against a source since: the page says so. */
   from_old_site: boolean;
@@ -256,7 +258,7 @@ export async function listPopularArticles(limit = 4): Promise<ArticleCard[]> {
 export async function getPublishedArticle(slug: string): Promise<Article | null> {
   const demo = await demoAllowed();
   return q1<Article>(
-    `select a.id,a.slug,a.title_en,a.excerpt_en,a.body_en,a.seo_title_en,a.meta_description_en,a.cover_alt_en,a.cover_image_url,a.keywords,a.temple_id,a.festival_id,a.tamil_reviewed,a.reading_minutes,a.published_at,a.updated_at,a.is_demo,
+    `select a.id,a.slug,a.title_en,a.excerpt_en,a.body_en,a.seo_title_en,a.meta_description_en,a.cover_alt_en,a.cover_image_url,a.cover_credit,a.cover_credit_url,a.keywords,a.temple_id,a.festival_id,a.tamil_reviewed,a.reading_minutes,a.published_at,a.updated_at,a.is_demo,
             case when a.tamil_reviewed then a.title_ta else '' end as title_ta, case when a.tamil_reviewed then a.excerpt_ta else '' end as excerpt_ta, case when a.tamil_reviewed then a.body_ta else '' end as body_ta, case when a.tamil_reviewed then a.seo_title_ta else '' end as seo_title_ta, case when a.tamil_reviewed then a.meta_description_ta else '' end as meta_description_ta, case when a.tamil_reviewed then a.cover_alt_ta else '' end as cover_alt_ta, (a.tamil_reviewed and trim(a.body_ta)<>'') as has_ta,c.slug as category_slug, c.name_en as category_en, c.name_ta as category_ta,
             coalesce((select json_agg(json_build_object('url', s.url, 'title', s.title, 'kind', s.kind)) from article_sources s where s.article_id = a.id and s.verified), '[]'::json) as sources,
             not a.is_demo and not exists (select 1 from article_sources s where s.article_id = a.id and s.verified) as from_old_site,

@@ -13,6 +13,7 @@ import { getSettings } from "./settings";
 import { todayIST } from "@/lib/dates";
 import { TEMPLE_POINTS } from "@/components/av/temple-points";
 import { journeyAskSchema, likeText, orderHolds, type Journey, type JourneyAi } from "@/lib/domain/journey";
+import { planGuestSchema, type PlanGuest } from "@/lib/domain/plan-guest";
 import { CIRCUITS, KB_KINDS, TripError, clock, planTrip, readQuestions, type Answers, type Circuit, type KbKind, type TripItem, type TripLocale, type TripPlan } from "@/lib/domain/trip";
 
 export interface KbRow {
@@ -80,7 +81,11 @@ export const tripSchema = z.object({
   planId: z.string().uuid().optional(),
   /** Set on the website: also put the plan on the map, with costs and the AI's advice. */
   journey: journeyAskSchema.optional(),
+  /** Who the plan is for. The website always sends it; staff tests don't. */
+  guest: planGuestSchema.optional(),
 });
+/** What the website must send: nobody gets a plan there without giving their details. */
+export const guestTripSchema = tripSchema.required({ guest: true });
 
 export interface TripView {
   id: string; code: string; plan: TripPlan; rooms: { name: string; free: boolean; max: number }[] | null; contacts: TripContact[]; contactsLater: boolean;
@@ -153,12 +158,27 @@ export async function makeTrip(input: z.output<typeof tripSchema>, by: { staff: 
 
   const { answers, ...result } = plan;
   const free = String(answers.free ?? "").slice(0, 1200);
-  const args = [JSON.stringify(input.answers), free, JSON.stringify(answers), JSON.stringify(result), input.voice, journey && JSON.stringify(journey)];
+  const args = [JSON.stringify(input.answers), free, JSON.stringify(answers), JSON.stringify(result), input.voice, journey && JSON.stringify(journey), ...guestArgs(input.guest)];
   const saved =
-    (input.planId ? await q1<{ id: string; number: number; share_token: string | null }>(`update planner_plans set request = $2, free_text = $3, answers = $4, result = $5, voice = $6, journey = $7 where id = $1 and staff = $8 and created_at > now() - interval '1 day' returning id, number, share_token`, [input.planId, ...args, by.staff]) : null) ??
-    (await q1<{ id: string; number: number; share_token: string | null }>(`insert into planner_plans (request, free_text, answers, result, voice, journey, locale, staff, session_id, share_token) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id, number, share_token`, [...args, input.locale, by.staff, by.session ?? "", journey && randomToken(18)]));
+    (input.planId ? await q1<{ id: string; number: number; share_token: string | null }>(`update planner_plans set request = $2, free_text = $3, answers = $4, result = $5, voice = $6, journey = $7, guest_name = $8, guest_phone = $9, guest_email = $10 where id = $1 and staff = $11 and created_at > now() - interval '1 day' returning id, number, share_token`, [input.planId, ...args, by.staff]) : null) ??
+    (await q1<{ id: string; number: number; share_token: string | null }>(`insert into planner_plans (request, free_text, answers, result, voice, journey, guest_name, guest_phone, guest_email, locale, staff, session_id, share_token) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id, number, share_token`, [...args, input.locale, by.staff, by.session ?? "", journey && randomToken(18)]));
   const contacts = setup.contacts === "always" ? await tripContacts() : [];
   return { id: saved!.id, code: `J${saved!.number}`, plan, rooms, contacts, contactsLater: setup.contacts === "after" && (await tripContacts()).length > 0, journey, token: journey && saved!.share_token };
+}
+
+const guestArgs = (g?: PlanGuest) => [g?.name ?? "", g?.phone ?? "", g?.email ?? ""];
+
+/** Keeps a one-day plan a guest put together temple by temple, so it is in the Plans log with the others. */
+export async function logOwnPlan(o: { request: object; guest: PlanGuest; locale: TripLocale; planId?: string; people: number; from: string; vehicle: string; date: string | null; temples: { slug?: string; name: string }[] }): Promise<{ id: string; code: string }> {
+  const groups = await q<{ circuit: string }>(`select distinct k.circuit from planner_kb k join temples t on t.id = k.temple_id where t.slug = any($1)`, [o.temples.flatMap((t) => t.slug ?? [])]);
+  const args = [
+    JSON.stringify(o.request), JSON.stringify({ want: groups.map((g) => CIRCUITS[g.circuit as Circuit]).filter(Boolean).join(", ") }),
+    JSON.stringify({ count: 1, people: o.people, from: o.from, vehicle: o.vehicle, ...(o.date && { arrival: o.date }), extra: [["Chosen temples", o.temples.map((t) => t.name).join(", ")]] }), ...guestArgs(o.guest),
+  ];
+  const row =
+    (o.planId ? await q1<{ id: string; number: number }>(`update planner_plans set request = $2, answers = $3, result = $4, guest_name = $5, guest_phone = $6, guest_email = $7 where id = $1 and not staff and journey is null and created_at > now() - interval '1 day' returning id, number`, [o.planId, ...args]) : null) ??
+    (await q1<{ id: string; number: number }>(`insert into planner_plans (request, answers, result, guest_name, guest_phone, guest_email, locale) values ($1,$2,$3,$4,$5,$6,$7) returning id, number`, [...args, o.locale]));
+  return { id: row!.id, code: `J${row!.number}` };
 }
 
 /** The guest went on to the booking pop-up, or sent a booking from this plan. */

@@ -7,6 +7,8 @@ import { settingsActions } from "./settings";
 import { operationActions } from "./operations";
 import { plannerActions } from "./planner";
 import { seoActions } from "./seo";
+import { homeAdActions } from "./home-ads";
+import { pictureActions } from "./pictures";
 import { websiteActions } from "./website";
 import { socialActions } from "./social";
 import { staffActions } from "./staff";
@@ -23,4 +25,6 @@ export const CONSOLE_ACTIONS: Readonly<Record<string, ConsoleAction>> = {
   ...seoActions,
   ...socialActions,
   ...websiteActions,
+  ...pictureActions,
+  ...homeAdActions,
 };

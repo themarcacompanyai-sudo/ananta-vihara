@@ -27,7 +27,7 @@ import { BookingModal, type BookRoom } from "@/components/av/BookingModal";
 import { GalleryModal, type PhotoSet } from "@/components/av/GalleryModal";
 import { avCopy } from "@/components/av/copy";
 import { CopyProvider } from "@/components/av/CopyProvider";
-import { GALLERY_MEDIA, ROOM_COLORS } from "@/components/av/media";
+import { ROOM_COLORS, siteMedia } from "@/components/av/media";
 import { clock } from "@/components/av/temple-guide";
 
 export function generateStaticParams() {
@@ -82,7 +82,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
     };
   });
   const photoSets: Record<string, PhotoSet> = {
-    gallery: { title: av.gallery.title, images: GALLERY_MEDIA.map((src, i) => ({ src, alt: `${av.gallery.title} ${i + 1}` })) },
+    gallery: { title: av.gallery.title, images: siteMedia(settings.site_pictures).gallery.map((src, i) => ({ src, alt: `${av.gallery.title} ${i + 1}` })) },
     ...Object.fromEntries(rooms.map((r) => [r.slug, { title: pick(r, "name", lang), images: r.images.map((x) => ({ src: x.url, alt: pick(x, "alt", lang) })) }])),
   };
   const gaId = process.env.NEXT_PUBLIC_GA_ID;

@@ -6,6 +6,7 @@ import type { PlannerBoard } from "@/server/console/planner";
 import type { TripView } from "@/server/services/trip";
 import { TripPlanner } from "@/components/trip/TripPlanner";
 import { CIRCUITS, KB_KINDS, PLAN_STYLES, QUESTION_TYPES, type KbKind, type PlanStyle, type Question, type QuestionType } from "@/lib/domain/trip";
+import { waDigits } from "@/lib/whatsapp-request";
 import { HBars } from "./charts";
 import { useDesk } from "./desk/Desk";
 import { fdy, istDay, plural } from "./format";
@@ -75,10 +76,12 @@ function Plans({ b }: { b: PlannerBoard }) {
   return (
     <section className="card">
       <div className="tbl-wrap"><table>
-        <thead><tr><th>Plan</th><th>From</th><th className="num">People</th><th>Travel</th><th className="num">Days</th><th>Wants to see</th><th>Outcome</th></tr></thead>
+        <thead><tr><th>Plan</th>{b.seeGuests && <th>Guest</th>}<th>From</th><th className="num">People</th><th>Travel</th><th className="num">Days</th><th>Wants to see</th><th>Outcome</th></tr></thead>
         <tbody>{b.plans.map((p) => (
           <tr key={p.code}>
-            <td><b>{p.code}</b><small>{fdy(istDay(p.at))}{p.voice ? " · voice note" : ""}</small></td><td>{p.from || "—"}</td><td className="num">{p.people}{p.elders && <small>with elders</small>}</td><td>{p.vehicle}{p.point && <small>{p.point}</small>}</td><td className="num">{p.days}</td>
+            <td><b>{p.code}</b><small>{fdy(istDay(p.at))}{p.voice ? " · voice note" : ""}</small></td>
+            {b.seeGuests && <td>{p.guest ? <><b>{p.guest.name}</b><small><a href={`https://wa.me/${waDigits(p.guest.phone)}`} target="_blank" rel="noopener noreferrer" title="Open WhatsApp">{p.guest.phone}</a></small><small><a href={`mailto:${p.guest.email}`}>{p.guest.email}</a></small></> : "—"}</td>}
+            <td>{p.from || "—"}</td><td className="num">{p.people}{p.elders && <small>with elders</small>}</td><td>{p.vehicle}{p.point && <small>{p.point}</small>}</td><td className="num">{p.days}</td>
             <td>{p.want.join(", ")}{p.extra.map(([l, v]) => <small key={l}>{l}: {v}</small>)}</td>
             <td>{p.staff ? <Pill s="Staff test" plain /> : <Pill s={p.outcome} tone={p.outcome === "Booked" ? "green" : p.outcome === "Enquiry" ? "saffron" : ""} />}</td>
           </tr>

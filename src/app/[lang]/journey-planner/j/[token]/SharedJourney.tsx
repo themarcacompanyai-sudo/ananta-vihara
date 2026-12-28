@@ -9,7 +9,7 @@ import { addDays, formatDate } from "@/lib/dates";
 import { lasts, type TripPlan } from "@/lib/domain/trip";
 import type { Journey } from "@/lib/domain/journey";
 
-export function SharedJourney({ plan, ...p }: { plan: TripPlan; journey: Journey; token: string; saved: boolean; saveNow: boolean }) {
+export function SharedJourney({ plan, ...p }: { plan: TripPlan; journey: Journey; token: string; saved: boolean; saveNow: boolean; owner?: { name: string }; code: string }) {
   const { locale } = p.journey;
   const c = JCOPY[locale];
   return (

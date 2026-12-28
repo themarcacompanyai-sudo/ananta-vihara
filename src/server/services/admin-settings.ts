@@ -120,6 +120,7 @@ export const SETTING_SCHEMAS = {
   }),
   ads: z.object({ capi: z.boolean(), offline: z.boolean() }),
   site_copy: z.object({ en: z.record(z.string(), z.string()).optional(), ta: z.record(z.string(), z.string()).optional() }),
+  site_pictures: z.record(z.string().max(40), z.object({ url: z.string().max(600) })),
 } satisfies Record<SettingKey, z.ZodType>;
 
 export async function listSettingRows() {

@@ -59,12 +59,12 @@ export function policyDocument(slug: PolicySlug, s: Settings): { title: string; 
   return {
     title: "Privacy policy",
     sections: [
-      { h: "What we collect", p: ["When you book or contact us we collect your name, email address, mobile number and city, your stay dates, guests and any special requests. Payment is handled by Razorpay; we receive only the payment reference and status, never card or bank details."] },
-      { h: "How we use it", p: ["To manage your booking, send confirmations and invoices, contact you about your stay, and meet our legal and accounting obligations. We do not sell your information."] },
+      { h: "What we collect", p: ["When you book or contact us we collect your name, email address, mobile number and city, your stay dates, guests and any special requests. When you use the journey planner we collect your name, mobile number, email address and the trip you describe. Payment is handled by Razorpay; we receive only the payment reference and status, never card or bank details."] },
+      { h: "How we use it", p: ["To manage your booking, prepare your journey plan, send confirmations and invoices, contact you about your stay or journey, and meet our legal and accounting obligations. We do not sell your information."] },
       { h: "Messages", p: ["Booking confirmations are sent by email and, where enabled, WhatsApp. We do not send marketing messages without your consent."] },
       { h: "Website analytics", p: ["We record anonymous page views (page, language, referring website) without cookies and without storing your IP address. If Google Analytics is enabled, it is used to understand how visitors use the site."] },
       { h: "AI assistant", p: ["Messages you send to the Ananta AI assistant are processed by our AI provider to generate a reply and are logged for quality and safety. Please do not share payment or identity documents in the chat."] },
-      { h: "Your booking link", p: ["Your booking page is protected by a private link. Keep it to yourself; anyone with the link can view the booking."] },
+      { h: "Your booking link", p: ["Your booking page is protected by a private link. Keep it to yourself; anyone with the link can view the booking. A journey plan has its own link too, which shows your name and the plan but not your mobile number or email."] },
       { h: "Retention and your rights", p: ["Booking and invoice records are kept as required for accounting and tax purposes. You can ask us to access, correct or delete your personal information where the law allows by contacting us."] },
       { h: "Contact", p: [contactLine] },
     ],

@@ -25,7 +25,9 @@ export function siteAddress(vars: Record<string, string | undefined>): string | 
 export function siteStage(vars: Record<string, string | undefined>): string | undefined {
   const given = vars.APP_ENV?.replace(/["'\s]/g, "").toLowerCase() || undefined;
   if (!vars.VERCEL || (given && given !== "development")) return given;
-  return vars.VERCEL_ENV === "production" ? "production" : "staging";
+  if (vars.VERCEL_ENV === "production") return "production";
+  // A preview without a database of its own can only show the sample records.
+  return vars.DATABASE_URL ? "staging" : given;
 }
 
 const schema = z.object({

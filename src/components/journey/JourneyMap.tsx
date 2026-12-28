@@ -25,7 +25,7 @@ const el = (tag: string, cls: string, text?: string) => {
   return e;
 };
 
-export default function JourneyMap({ journey, cue, onDay }: { journey: Journey; cue: Cue | null; onDay?: (day: number) => void }) {
+export default function JourneyMap({ journey, cue, onDay, name }: { journey: Journey; cue: Cue | null; onDay?: (day: number) => void; /** Who the journey is for. */ name?: string }) {
   const locale = journey.locale;
   const c = JCOPY[locale];
   const root = useRef<HTMLDivElement>(null);
@@ -206,6 +206,7 @@ export default function JourneyMap({ journey, cue, onDay }: { journey: Journey; 
           <div className="jseg jseg--days" role="group" aria-label={c.days}>{days.map((_, d) => <button key={d} type="button" aria-pressed={scene.day === d && !scene.ended} disabled={!ready} onClick={() => toDay(d)}>{put(c.day, { n: d + 1 })}</button>)}</div>
           <div className="jseg jseg--styles" role="group" aria-label={c.style}>{(Object.keys(MAP_STYLES) as MapStyle[]).map((s) => <button key={s} type="button" aria-pressed={style === s} disabled={!ready} onClick={() => pick(s)}><i className={`jswatch jswatch--${s}`} aria-hidden /><span>{MAP_STYLES[s][locale]}</span></button>)}</div>
         </div>
+        {name && <p className="jmap__whose">{put(c.madeBy, { name })}</p>}
         <div className="jmap__tools">
           <button type="button" className="jbtn" disabled={!ready} aria-pressed={!flat} aria-label={c.threeD} title={c.threeD} onClick={() => { setFlat(!flat); player.current?.setFlat(!flat); }}>{flat ? <Square aria-hidden /> : <Box aria-hidden />}<b>{flat ? "2D" : "3D"}</b></button>
           <button type="button" className="jbtn" disabled={!ready} aria-pressed={route} aria-label={c.route} title={c.route} onClick={() => { setRoute(!route); player.current?.showRoute(!route); }}><Route aria-hidden /></button>

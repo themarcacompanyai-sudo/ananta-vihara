@@ -39,7 +39,7 @@ const shaper = {
 };
 
 /** The itinerary to print: each day with its drives, the temples, the costs and the AI's tips. */
-export async function renderJourneyPdf({ plan, journey: j, code }: SavedJourney): Promise<Uint8Array> {
+export async function renderJourneyPdf({ plan, journey: j, code, name }: SavedJourney): Promise<Uint8Array> {
   const { locale } = j;
   const c = JCOPY[locale];
   const ta = locale === "ta";
@@ -93,6 +93,7 @@ export async function renderJourneyPdf({ plan, journey: j, code }: SavedJourney)
   page.drawText("ANANTA VIHARA", { x: X, y: H - 20, size: 10, font: bold, color: rgb(0.97, 0.64, 0.23) });
   page.drawText(code, { x: W - X - regular.widthOfTextAtSize(code, 10), y: H - 20, size: 10, font: regular, color: rgb(1, 1, 1) });
   text(title, { size: 20, f: bold, gap: 2 });
+  if (name) text(`${c.madeFor}: ${name}`, { size: 12, f: bold, gap: 2 });
   text([date(plan.arrival), j.people === 1 ? c.person : put(c.people, { n: j.people })].join(" · "), { color: MUTED });
   if (j.ai?.summary) text(j.ai.summary, { gap: 6 });
 

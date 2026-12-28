@@ -7,6 +7,11 @@ import { localePath, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { ARRIVALS } from "@/lib/domain/trip";
 import type { Plan } from "@/server/services/planner";
+import { JCOPY } from "@/components/journey/copy";
+import { GuestFields, useGuest } from "@/components/trip/guest-details";
+import { guestProblem, type PlanGuest } from "@/lib/domain/plan-guest";
+import { planMessage } from "@/lib/journey-message";
+import { waDigits } from "@/lib/whatsapp-request";
 import { ItineraryView } from "./ItineraryView";
 
 interface TempleOpt {
@@ -50,6 +55,7 @@ export function JourneyPlanner({
   circuits,
   initialTemples,
   propertyName,
+  whatsapp,
 }: {
   locale: Locale;
   dict: Dictionary["planner"];
@@ -58,8 +64,14 @@ export function JourneyPlanner({
   circuits: { slug: string; name: string; temples: string[] }[];
   initialTemples: string[];
   propertyName: string;
+  whatsapp: string;
 }) {
   const P = dict;
+  const J = JCOPY[locale];
+  const guest = useGuest();
+  const [bad, setBad] = useState<keyof PlanGuest | null>(null);
+  /** Who the plan on screen was made for, and its number in the Plans log. */
+  const [made, setMade] = useState<{ guest: PlanGuest; id: string; code: string } | null>(null);
   const [form, setForm] = useState<PlanForm>({
     start: "property",
     travelDate: "",
@@ -90,13 +102,23 @@ export function JourneyPlanner({
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
+    const wrong = guestProblem(guest);
+    setBad(wrong);
+    if (wrong) {
+      setError(J.bad[wrong]);
+      document.getElementById(`own-${wrong}`)?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     setToken(null);
     setEnqState("idle");
     try {
       const input = payload();
-      setPlan(await post<Plan>("/api/v1/planner", input));
+      const { log, ...result } = await post<Plan & { log: { id: string; code: string } }>("/api/v1/planner", { ...input, guest, locale, planId: made?.id });
+      setPlan(result);
+      setMade({ guest, ...log });
+      setEnq((q) => ({ ...q, ...guest }));
       setPlanInput(input);
       requestAnimationFrame(() => document.getElementById("plan-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err) {
@@ -120,6 +142,11 @@ export function JourneyPlanner({
   }
 
   const shareUrl = token ? `${window.location.origin}${localePath(locale, `/journey-planner/i/${token}`)}` : "";
+
+  const waText = () =>
+    made && plan
+      ? planMessage({ locale, guest: made.guest, code: made.code, people: planInput?.travellers ?? 1, days: [{ date: planInput?.travelDate || null, temples: plan.stops.filter((s) => s.kind === "temple").map((s) => (locale === "ta" && s.label_ta) || s.label) }], url: shareUrl || undefined })
+      : "";
 
   return (
     <div>
@@ -177,6 +204,7 @@ export function JourneyPlanner({
         </fieldset>
 
         <div className="min-w-0 space-y-5 bg-white p-5 sm:p-7 shadow-soft lg:col-span-5 lg:self-start">
+          <GuestFields id="own" locale={locale} look="site" bad={bad} onEdit={() => { if (bad) { setBad(null); setError(null); } }} />
           <label className="block">
             <span className="field-label">{P.start}</span>
             <select className="field" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })}>
@@ -257,8 +285,14 @@ export function JourneyPlanner({
             <div>
               <p className="eyebrow">{P.estimated}</p>
               <h2 className="display-md mt-2">{P.result}</h2>
+              {made && <p className="mt-3 break-words text-sm"><strong>{J.madeFor}: {made.guest.name}</strong> · {made.guest.phone} · {made.guest.email} · {J.planNo} {made.code}</p>}
             </div>
             <div className="flex flex-wrap gap-3">
+              {whatsapp && made && (
+                <a className="btn btn-gold" href={`https://wa.me/${waDigits(whatsapp)}?text=${encodeURIComponent(waText())}`} target="_blank" rel="noopener noreferrer" title={J.waNote}>
+                  <Send size={14} /> {J.wa}
+                </a>
+              )}
               <button type="button" className="btn btn-forest" onClick={save}>
                 <Share2 size={14} /> {P.save}
               </button>

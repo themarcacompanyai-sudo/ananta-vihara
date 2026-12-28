@@ -8,6 +8,8 @@ import { toast } from "@/components/avx/toast";
 import { addDays, formatDate } from "@/lib/dates";
 import { JCOPY } from "@/components/journey/copy";
 import { LIKES, likeText, type JourneyAsk, type Like } from "@/lib/domain/journey";
+import { guestProblem, type PlanGuest } from "@/lib/domain/plan-guest";
+import { GuestFields, useGuest } from "./guest-details";
 import { RoadMap } from "./RoadMap";
 import { StartPicker } from "./StartPicker";
 import { PLAN_STYLES, START_KEYS, startOf, applyNote, clock, defaultAnswers, isShown, lasts, planText, questionLabel, say, type Answers, type PlanItem, type PlanStyle, type Question, type TripLocale } from "@/lib/domain/trip";
@@ -43,7 +45,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   send?: (input: object) => Promise<TripView | null>; onBook: (stay: TripStay) => void; heading: { title: string; text: string };
   extras?: TripExtras;
   /** Wraps the written plan, for the website's journey tabs. */
-  around?: (trip: TripView, plan: ReactNode) => ReactNode;
+  around?: (trip: TripView, plan: ReactNode, guest: PlanGuest | null) => ReactNode;
 }) {
   const c = COPY[locale];
   const [answers, setAnswers] = useState<Answers>(() => defaultAnswers(questions, today));
@@ -59,6 +61,10 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
   const [budget, setBudget] = useState("");
   const [useAi, setUseAi] = useState(true);
   const [step, setStep] = useState(0);
+  const guest = useGuest();
+  /** The person the plan on screen was made for. */
+  const [owner, setOwner] = useState<PlanGuest | null>(null);
+  const [bad, setBad] = useState<keyof PlanGuest | null>(null);
   const j = JCOPY[locale];
   const voice = useRef(false);
   const rec = useRef<Recognition | null>(null);
@@ -78,10 +84,18 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
     const a = fresh ? applyNote(questions, next.answers ?? answers, today, locale).answers : (next.answers ?? answers);
     const ex = next.excluded ?? excluded;
     const lt = next.late ?? late;
+    const who = !extras ? null : fresh ? guest : owner;
+    const wrong = who && guestProblem(who);
+    setBad(wrong);
+    if (wrong) {
+      setError({ text: j.bad[wrong] });
+      document.getElementById(`trip-${wrong}`)?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     const journey: JourneyAsk | undefined = extras && { temples: picked, budget: budget ? Math.round(+budget) : null, likes, ai: useAi };
-    const input = { answers: a, locale, excluded: ex, late: lt, voice: voice.current, ...(journey && { journey }), ...(!fresh && trip && { planId: trip.id }) };
+    const input = { answers: a, locale, excluded: ex, late: lt, voice: voice.current, ...(journey && { journey }), ...(who && { guest: who }), ...(!fresh && trip && { planId: trip.id }) };
     try {
       const t = send ? await send(input) : await apiCall<TripView>("/api/v1/trip", "POST", input);
       if (!t) return;
@@ -89,6 +103,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
       setExcluded(ex);
       setLate(lt);
       setTrip(t);
+      setOwner(who);
       if (fresh) requestAnimationFrame(() => out.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
     } catch (e) {
       const field = (e as { details?: { field?: string } }).details?.field;
@@ -205,6 +220,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
       <section className="card card--sandal">
         <div className="card__head"><div><h3>{heading.title}</h3><p>{heading.text}</p></div></div>
         <form className="form" onSubmit={submit}>
+          {extras && <GuestFields id="trip" locale={locale} look="trip" bad={bad} onEdit={() => { if (bad) { setBad(null); setError(null); } }} />}
           <StartPicker answers={answers} onChange={setAnswers} locale={locale} />
           <div className="jq-grid">{questions.filter((q) => isShown(q, answers, questions) && !START_KEYS.includes(q.key) && !(q.key === "from" && start === "stay")).map(field)}</div>
           {more}
@@ -214,7 +230,7 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
         </form>
       </section>
       <section className="card" ref={out} aria-live="polite" aria-busy={busy}>
-        {!trip || !P ? <div className="empty"><Ic n="map" /><p>{c.empty}</p></div> : (around ?? ((_, x) => x))(trip,
+        {!trip || !P ? <div className="empty"><Ic n="map" /><p>{c.empty}</p></div> : ((around ?? ((_, x) => x)) as NonNullable<typeof around>)(trip,
           <>
             <div className="card__head card__head--wrap">
               <div>
@@ -244,10 +260,10 @@ export function TripPlanner({ questions, style: startStyle, today, photos, local
             </div>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "1rem" }}>
               <button className="btn btn--saffron" type="button" onClick={() => onBook({ checkIn: P.checkIn, checkOut: P.checkOut, guests: P.people, planId: trip.id })}><Ic n="book" />{c.book}</button>
-              <a className="btn btn--ghost" href={`https://wa.me/?text=${encodeURIComponent(planText(P, `Ananta Vihara · ${title}`, dayName, locale))}`} target="_blank" rel="noopener noreferrer"><Ic n="wa" />{c.wa}</a>
+              <a className="btn btn--ghost" href={`https://wa.me/?text=${encodeURIComponent(planText(P, `Ananta Vihara · ${title}`, dayName, locale))}`} target="_blank" rel="noopener noreferrer"><Ic n="wa" />{extras ? j.waShare : c.wa}</a>
             </div>
             <p className="hint" style={{ marginTop: "0.625rem" }}>{c.approx}</p>
-          </>
+          </>, owner
         )}
       </section>
     </div>

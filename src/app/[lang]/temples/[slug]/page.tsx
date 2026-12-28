@@ -23,6 +23,7 @@ import { TemplePoints } from "@/components/av/TemplePoints";
 import { TempleGuide } from "@/components/av/TempleGuide";
 import { buildGuide, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
 import { PLACE_COLORS } from "@/components/av/media";
+import { CoverPicture } from "@/components/av/CoverPicture";
 
 export const dynamic = "force-dynamic";
 
@@ -364,7 +365,7 @@ export default async function TemplePage({ params }: PageProps<"/[lang]/temples/
               {articles.map((a, i) => (
                 <Link key={a.id} className="place" href={localePath(locale, `/${sectionFor(a.category_slug)}/${a.slug}`)} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
                   <span className="place__img">
-                    <Image src={a.cover_image_url ?? "/images/banners/nava-tirupati.webp"} alt={pick(a, "cover_alt", locale)} width={420} height={300} sizes="(min-width: 990px) 30vw, 90vw" />
+                    <CoverPicture src={a.cover_image_url} alt={pick(a, "cover_alt", locale)} sizes="(min-width: 990px) 30vw, 90vw" />
                   </span>
                   <span className="place__tag">{(ta && a.category_ta) || a.category_en || dict.nav.journal}</span>
                   <h3 className="place__name">{pick(a, "title", locale)}</h3>

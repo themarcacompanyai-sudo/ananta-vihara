@@ -1,3 +1,4 @@
+import { pictureUse } from "../console/pictures";
 /** Media library, guest reviews and journey-planner administration. */
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -89,8 +90,8 @@ export async function updateMedia(id: string, meta: z.infer<typeof mediaMetaSche
 export async function deleteMedia(id: string, actor: AuditActor) {
   const m = await q1<{ bucket: string; path: string; public_url: string | null }>(`select bucket, path, public_url from media_assets where id = $1`, [id]);
   if (!m) throw notFound("Image");
-  const inUse = await q1<{ n: number }>(`select count(*)::int as n from room_images where url = $1`, [m.public_url]);
-  if (inUse && inUse.n > 0) throw new AppError("in_use", "This image is used in an accommodation gallery. Remove it there first.", 409);
+  const use = await pictureUse(m.public_url);
+  if (use) throw new AppError("in_use", `This picture is used in ${use}. Change it there first.`, 409);
   if (m.bucket !== "external" && integrations.storage()) {
     const sb = createClient(env().NEXT_PUBLIC_SUPABASE_URL!, env().SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
     await sb.storage.from(m.bucket).remove([m.path]);

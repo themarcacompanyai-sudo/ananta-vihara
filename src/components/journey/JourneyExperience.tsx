@@ -5,13 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BedDouble, Bookmark, BookmarkCheck, CarFront, Coffee, Download, House, Landmark, LoaderCircle, MapPinned, Play, Share2, Sparkles } from "lucide-react";
+import { BedDouble, Bookmark, BookmarkCheck, CarFront, Coffee, Download, House, Landmark, LoaderCircle, MapPinned, MessageCircle, Play, Share2, Sparkles } from "lucide-react";
 import { apiCall } from "@/components/admin/ApiForm";
 import { toast } from "@/components/avx/toast";
 import { PhotoCredits } from "@/components/av/PhotoCredits";
 import { TEMPLE_PHOTOS } from "@/components/av/temple-photos";
 import { formatDate } from "@/lib/dates";
 import { directionsUrl } from "@/lib/geo";
+import type { PlanGuest } from "@/lib/domain/plan-guest";
+import { journeyDays, planMessage } from "@/lib/journey-message";
+import { waDigits } from "@/lib/whatsapp-request";
 import { localePath } from "@/lib/i18n";
 import { clock, lasts } from "@/lib/domain/trip";
 import type { Journey } from "@/lib/domain/journey";
@@ -23,10 +26,14 @@ const loadMap = () => import("./JourneyMap");
 const JourneyMap = dynamic(loadMap, { ssr: false, loading: Wait });
 
 /** A finished journey: the animated map in one tab, the written plan (`children`) with its costs in the other. */
-export function JourneyExperience({ journey: j, token, saved: wasSaved = false, saveNow = false, children }: {
+export function JourneyExperience({ journey: j, token, saved: wasSaved = false, saveNow = false, owner, code, whatsapp, children }: {
   journey: Journey; token: string | null; saved?: boolean;
   /** The guest has just signed in to save this journey. */
-  saveNow?: boolean; children: ReactNode;
+  saveNow?: boolean;
+  /** Who it was planned for. A shared link knows only the name. */
+  owner?: Pick<PlanGuest, "name"> & Partial<PlanGuest>; code?: string;
+  /** The property's number, to offer the guest their plan on WhatsApp. */
+  whatsapp?: string; children: ReactNode;
 }) {
   const locale = j.locale;
   const c = JCOPY[locale];
@@ -90,6 +97,11 @@ export function JourneyExperience({ journey: j, token, saved: wasSaved = false, 
   const gap = cost.budget === null ? 0 : cost.budget - cost.total;
   // From home, the plan fixes when to arrive, so the drive says when to set out.
   const leave = j.start === "home" && j.stops[0]?.kind === "start" && j.stops[1]?.m != null && j.legs[0]?.mins ? j.stops[1].m - j.legs[0].mins : null;
+  const [first, last] = [j.days[0], j.days[j.days.length - 1]];
+  const fullDate = (d: string) => formatDate(d, locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const wa = whatsapp && code && owner?.phone && owner.email
+    ? `https://wa.me/${waDigits(whatsapp)}?text=${encodeURIComponent(planMessage({ locale, guest: { name: owner.name, phone: owner.phone, email: owner.email }, code, people: j.people, days: journeyDays(j), total: cost.total, url: token ? new URL(path, location.origin).href : undefined }))}`
+    : null;
   const dayDate = (d: string) => formatDate(d, locale, { weekday: "short", day: "numeric", month: "short" });
 
   const strip = (
@@ -117,6 +129,16 @@ export function JourneyExperience({ journey: j, token, saved: wasSaved = false, 
         {j.ai && <span className="jx__ai"><Sparkles aria-hidden />{c.aiTitle}</span>}
         <h3>{title}</h3>
         {j.ai?.summary && <p className="jx__sum">{j.ai.summary}</p>}
+        {owner && (
+          <dl className="jx__who">
+            <div className="jx__name"><dt>{c.madeFor}</dt><dd>{owner.name}</dd></div>
+            {owner.phone && <div><dt>{c.who.phone}</dt><dd>{owner.phone}</dd></div>}
+            {owner.email && <div><dt>{c.who.email}</dt><dd>{owner.email}</dd></div>}
+            {code && <div><dt>{c.planNo}</dt><dd>{code}</dd></div>}
+            <div><dt>{c.dates}</dt><dd>{first === last ? fullDate(first.date) : `${fullDate(first.date)} – ${fullDate(last.date)}`}</dd></div>
+            <div><dt>{c.starts}</dt><dd>{first.from}</dd></div>
+          </dl>
+        )}
         <ul className="jx__stats">
           <li><Landmark aria-hidden />{temples.length === 1 ? c.temple : put(c.temples, { n: temples.length })}</li>
           <li><MapPinned aria-hidden />{put(c.road, { n: `${Math.round(km)}${partial ? "+" : ""}` })}</li>
@@ -125,12 +147,14 @@ export function JourneyExperience({ journey: j, token, saved: wasSaved = false, 
         </ul>
         <div className="jx__acts">
           <button type="button" className="btn btn--saffron" onPointerEnter={() => void loadMap()} onFocus={() => void loadMap()} onClick={() => ask({ play: true })}><Play aria-hidden className="ic" />{c.preview}</button>
+          {wa && <a className="btn btn--wa" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden className="ic" />{c.wa}</a>}
           {token && <>
             <a className="btn btn--ghost" href={`/api/v1/journey/${token}/pdf`} download><Download aria-hidden className="ic" />{c.pdf}</a>
             <button type="button" className="btn btn--ghost" onClick={() => void share()}><Share2 aria-hidden className="ic" />{c.share}</button>
             <button type="button" className="btn btn--ghost" disabled={busy || saved} onClick={() => void save()}>{saved ? <BookmarkCheck aria-hidden className="ic" /> : <Bookmark aria-hidden className="ic" />}{saved ? c.saved : c.save}</button>
           </>}
         </div>
+        {wa && <p className="jx__small jx__wa">{c.waNote}</p>}
         {j.unknownStart && <p className="jx__note">{put(c.unknown, { p: j.unknownStart })}</p>}
         {j.aiState === "busy" && <p className="jx__note">{c.busy}</p>}
       </header>
@@ -140,7 +164,7 @@ export function JourneyExperience({ journey: j, token, saved: wasSaved = false, 
       </div>
 
       <div className="jx__panel" id="jx-panel" role="tabpanel" aria-labelledby={`jt-${tab}`} ref={panel}>
-        {tab === "map" ? <JourneyMap journey={j} cue={cue} onDay={setDay} /> : (
+        {tab === "map" ? <JourneyMap journey={j} cue={cue} onDay={setDay} name={owner?.name} /> : (
           <>
             {strip}
             <div className="jx__plan">{children}</div>

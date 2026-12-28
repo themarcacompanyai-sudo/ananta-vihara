@@ -48,6 +48,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
             today={setup.today}
             photos={rooms.flatMap((r) => r.images.map((i) => i.url)).slice(0, 5)}
             locale={lang}
+            whatsapp={settings.contact.whatsapp}
             extras={{ temples: choice, picked: initial.filter((s) => choice.some((t) => t.slug === s)), places: placeNames(lang), ai: integrations.gemini() }}
             heading={ta ? { title: "உங்கள் பயணத்தைச் சொல்லுங்கள்", text: "நாள் வாரியாக கோயில் பயணத் திட்டம் தயாராகும்" } : { title: "Tell us about your trip", text: "Get a day-by-day temple plan with timings" }}
           />
@@ -62,6 +63,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
             booking={dict.booking}
             propertyName={settings.property.name}
             initialTemples={initial}
+            whatsapp={settings.contact.whatsapp}
             temples={temples.map((t) => ({ slug: t.slug, name: pick(t, "name", lang), town: t.town, distanceLabel: distanceLabel(t, settings, dict), located: t.latitude !== null && t.longitude !== null }))}
             circuits={circuits.map((c) => ({ slug: c.slug, name: lang === "ta" && c.name_ta ? c.name_ta : c.name_en, temples: c.temples }))}
           />

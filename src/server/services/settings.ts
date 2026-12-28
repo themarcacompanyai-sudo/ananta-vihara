@@ -31,6 +31,8 @@ export interface Settings {
   planner_setup: { sources: { inputs: boolean; db: boolean; web: boolean }; style: "road" | "timeline" | "table" | "cards" | "route"; contacts: "after" | "always"; questions?: unknown[]; costs?: import("@/lib/domain/journey").CostRates };
   ads: { capi: boolean; offline: boolean };
   site_copy: import("@/lib/site-copy").CopyOverrides;
+  /** Missing until migration 0015 has run. */
+  site_pictures?: import("@/components/av/media").SitePictures;
 }
 
 export interface Automations {

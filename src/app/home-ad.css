@@ -1,0 +1,15 @@
+/* The homepage advertisement, on the site and in the admin's preview. */
+.had{position:relative;display:grid;gap:1.25rem;padding:.75rem;border-radius:2rem;background:rgb(var(--av-saffron-soft,var(--saffron-s)));color:rgb(var(--av-navy,var(--navy)))}
+.had+.had{margin-top:1.25rem}
+.had__img{display:grid;place-items:center;min-width:0}
+.had__img a{display:block}
+.had__img img{display:block;width:auto;max-width:100%;height:auto;max-height:min(78vh,44rem);margin-inline:auto;border-radius:1.375rem}
+.had__text{align-self:center;padding:.5rem .75rem 1rem}
+.had__text h2{margin:0;font-family:inherit;font-size:clamp(1.5rem,1.1rem + 1.6vw,2.375rem);font-weight:800;line-height:1.15;text-wrap:balance;overflow-wrap:anywhere;color:inherit}
+.had__text h2:lang(ta){line-height:1.4}
+.had__text p{margin:.75rem 0 0;max-width:36rem;font-size:1.0625rem;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+.had__text .btn{margin-top:1.25rem}
+.had__tag{position:absolute;z-index:1;top:1.25rem;left:1.25rem;padding:.25rem .625rem;border-radius:999px;background:#fff;font-size:.75rem;font-weight:700}
+.had--picture{padding:0;background:none}
+.had--picture .had__tag{top:.75rem;left:.75rem}
+@media (min-width:768px){.had:not(.had--picture){grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:2rem;padding:1rem}}

@@ -16,10 +16,13 @@ import { TempleGuide } from "@/components/av/TempleGuide";
 import { TempleMap, type MapCircuit } from "@/components/av/TempleMap";
 import { templePhoto } from "@/components/av/temple-photos";
 import { Rail } from "@/components/av/Rail";
+import { CoverPicture } from "@/components/av/CoverPicture";
 import { waLabel } from "@/lib/whatsapp-request";
 import { EnquiryForm } from "@/components/av/EnquiryForm";
 import { buildGuide, clock, isHomeTemple, templeTimes } from "@/components/av/temple-guide";
-import { GALLERY_MEDIA, HERO_MEDIA, MARQUEE_MEDIA, MATES_MEDIA, PLACE_COLORS, PLACES_MEDIA, ROOM_COLORS } from "@/components/av/media";
+import { PLACE_COLORS, ROOM_COLORS, siteMedia } from "@/components/av/media";
+import { HomeAdView } from "@/components/av/HomeAdView";
+import { liveHomeAds } from "@/server/services/home-ads";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -46,13 +49,15 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const locale: Locale = lang;
   const ta = locale === "ta";
   const { settings, dict } = await siteContext(locale);
-  const [rooms, temples, reviews, articles, festivals] = await Promise.all([
+  const [rooms, temples, reviews, articles, festivals, ads] = await Promise.all([
     listPublishedRooms(),
     listPublicTemples(),
     listPublishedReviews(12),
     listPublishedArticles({ limit: 6 }),
     listUpcomingFestivals(8),
+    liveHomeAds(),
   ]);
+  const media = siteMedia(settings.site_pictures);
   const c = avCopy(locale, settings.site_copy);
   const p = (path: string) => localePath(locale, path);
   const contact = settings.contact;
@@ -75,8 +80,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const slides: HeroSlide[] = c.hero.slides.map((s, i) => ({
     ...s,
     tag: fill(s.tag, { minPrice: inr(minPrice), villaPrice: villa ? inr(villa.base_price_paise) : "" }),
-    scene: HERO_MEDIA[i][0],
-    sticker: HERO_MEDIA[i][1],
+    scene: media.hero[i][0],
+    sticker: media.hero[i][1],
     cta: heroTargets[i],
   }));
 
@@ -130,13 +135,24 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               {c.marquee.map((w, i) => (
                 <span key={w} style={{ display: "contents" }}>
                   <span className="marquee__word" dangerouslySetInnerHTML={{ __html: w }} />
-                  <Image className="marquee__dot" style={{ ["--r" as string]: `${i % 2 ? 6 : -6}deg` }} src={MARQUEE_MEDIA[i]} alt="" width={96} height={96} sizes="96px" />
+                  <Image className="marquee__dot" style={{ ["--r" as string]: `${i % 2 ? 6 : -6}deg` }} src={media.marquee[i]} alt="" width={96} height={96} sizes="96px" />
                 </span>
               ))}
             </div>
           ))}
         </div>
       </div>
+
+      {/* The advertisement staff publish in the admin. Without one, nothing is here. */}
+      {ads.length > 0 && (
+        <section className="section hads-home" aria-label={ta ? "அறிவிப்பு" : "Announcement"}>
+          <div className="wrap">
+            {ads.map((ad) => (
+              <HomeAdView key={ad.id} ad={ad} locale={locale} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Satellite map of both temple circuits */}
       {mapCircuits.length > 0 && (
@@ -153,10 +169,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <div className="wrap about">
           <div className="about__art" data-av-reveal>
             <div className="about__photo">
-              <Image src="/images/property/terrace-1.webp" alt={c.about.photoAlt} width={640} height={800} sizes="(min-width: 990px) 40vw, 100vw" />
+              <Image src={media.about[0]} alt={c.about.photoAlt} width={640} height={800} sizes="(min-width: 990px) 40vw, 100vw" />
             </div>
             <div className="about__mini">
-              <Image src="/images/property/villa-room-a.webp" alt="" width={320} height={320} sizes="240px" />
+              <Image src={media.about[1]} alt="" width={320} height={320} sizes="240px" />
             </div>
             <span className="about__note">{c.about.note}</span>
           </div>
@@ -279,7 +295,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                   }}
                 >
                   <span className="mate__art">
-                    <Image src={MATES_MEDIA[i]} alt="" width={240} height={240} sizes="160px" />
+                    <Image src={media.mates[i]} alt="" width={240} height={240} sizes="160px" />
                   </span>
                   <h3 className="mate__title">{m.title}</h3>
                   <p className="mate__text">{m.text}</p>
@@ -358,7 +374,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             {c.nearby.places.map((pl, i) => (
               <Link key={pl.name} className="place" href={p("/destinations")} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
                 <span className="place__img">
-                  <Image src={PLACES_MEDIA[i]} alt={pl.name} width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
+                  <Image src={media.places[i]} alt={pl.name} width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
                 </span>
                 <span className="place__tag">{pl.tag}</span>
                 <h3 className="place__name">{pl.name}</h3>
@@ -374,8 +390,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <div className="strip__track">
             {[0, 1].map((g) => (
               <div className="strip__group" key={g} aria-hidden={g === 1}>
-                {GALLERY_MEDIA.map((src, i) => (
-                  <button key={src} type="button" data-open="gallery" data-start={i} style={{ ["--r" as string]: `${i % 2 ? 1.5 : -1.5}deg` }} aria-label={fill(c.nearby.openPhoto, { n: i + 1 })} tabIndex={g === 1 ? -1 : 0}>
+                {media.gallery.map((src, i) => (
+                  <button key={i} type="button" data-open="gallery" data-start={i} style={{ ["--r" as string]: `${i % 2 ? 1.5 : -1.5}deg` }} aria-label={fill(c.nearby.openPhoto, { n: i + 1 })} tabIndex={g === 1 ? -1 : 0}>
                     <Image src={src} alt="" width={320} height={240} sizes="320px" />
                   </button>
                 ))}
@@ -460,7 +476,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               {articles.map((a, i) => (
                 <Link key={a.id} className="place" href={p(`/${sectionFor(a.category_slug)}/${a.slug}`)} style={{ ["--c" as string]: PLACE_COLORS[i % 4] }}>
                   <span className="place__img">
-                    <Image src={a.cover_image_url ?? "/images/banners/nava-tirupati.webp"} alt={pick(a, "cover_alt", locale)} width={420} height={300} sizes="(min-width: 990px) 22vw, 70vw" />
+                    <CoverPicture src={a.cover_image_url} alt={pick(a, "cover_alt", locale)} sizes="(min-width: 990px) 22vw, 70vw" />
                   </span>
                   <span className="place__tag">{(ta && a.category_ta) || a.category_en || dict.nav.journal}</span>
                   <h3 className="place__name">{pick(a, "title", locale)}</h3>
@@ -486,7 +502,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               {c.faq.ask}
             </a>
             <div className="faq__art" aria-hidden="true">
-              <Image src="/images/property/kitchenette-3.webp" alt="" width={300} height={300} sizes="200px" />
+              <Image src={media.faq} alt="" width={300} height={300} sizes="200px" />
             </div>
           </div>
           <div className="qa" data-av-reveal>

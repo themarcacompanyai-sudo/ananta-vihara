@@ -6,7 +6,7 @@ import { PlannerPanel } from "@/components/avx/PlannerPanel";
 export const metadata = { title: "Journey planner" };
 
 export default async function PlannerPage() {
-  await requireStaffPage("planner.manage");
+  const staff = await requireStaffPage("planner.manage");
   await connection();
-  return <PlannerPanel b={await plannerBoard()} circuits="/admin/circuits" />;
+  return <PlannerPanel b={await plannerBoard({ contacts: staff.permissions.has("guests.view") })} circuits="/admin/circuits" />;
 }

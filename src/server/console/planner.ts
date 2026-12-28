@@ -14,7 +14,7 @@ import { addQuestion } from "./seo";
 import { saveAll } from "./settings";
 import { CIRCUITS, KB_KINDS, PLAN_STYLES, questionSchema, readHours, wantedCircuits, type KbKind, type PlanStyle, type Question } from "@/lib/domain/trip";
 
-interface PlanRow { number: number; created_at: Date; staff: boolean; voice: boolean; answers: Record<string, unknown>; result: { count?: number; people?: number; vehicle?: string; elders?: boolean; point?: string; from?: string; extra?: [string, string][] }; outcome: "Booked" | "Enquiry" | "Planned only" }
+interface PlanRow { guest_name: string; guest_phone: string; guest_email: string; number: number; created_at: Date; staff: boolean; voice: boolean; answers: Record<string, unknown>; result: { count?: number; people?: number; vehicle?: string; elders?: boolean; point?: string; from?: string; extra?: [string, string][] }; outcome: "Booked" | "Enquiry" | "Planned only" }
 
 const tally = (values: string[]) => {
   const m = new Map<string, number>();
@@ -42,21 +42,23 @@ function insights(plans: ReturnType<typeof readPlan>[]) {
   return { n, booked, voice: count((p) => p.voice), from: from.slice(0, 7), want, vehicles: tally(plans.map((p) => p.vehicle)), days: tally(plans.map((p) => `${p.days} day${p.days > 1 ? "s" : ""}`)), ideas };
 }
 
-function readPlan(p: PlanRow) {
+function readPlan(p: PlanRow, contacts = false) {
   const wants = wantedCircuits(String(p.answers.want ?? ""));
   return {
+    guest: contacts && p.guest_name ? { name: p.guest_name, phone: p.guest_phone, email: p.guest_email } : null,
     code: `J${p.number}`, at: p.created_at.toISOString(), staff: p.staff, voice: p.voice, outcome: p.outcome, from: p.result.from ?? "", people: p.result.people ?? 0, elders: Boolean(p.result.elders),
     vehicle: p.result.vehicle ?? "Car", point: p.result.point ?? "", days: p.result.count ?? 1, want: wants.length === Object.keys(CIRCUITS).length ? ["Suggest for me"] : wants.map((c) => CIRCUITS[c]), extra: p.result.extra ?? [],
   };
 }
 
-export async function plannerBoard() {
+/** `contacts`: whether this person may see guests' names and numbers. */
+export async function plannerBoard({ contacts = false } = {}) {
   const setup = await tripSetup();
   const rows = await q<PlanRow>(
-    `select p.number, p.created_at, p.staff, p.voice, p.answers, p.result,
+    `select p.guest_name, p.guest_phone, p.guest_email, p.number, p.created_at, p.staff, p.voice, p.answers, p.result,
             case when b.status in ('confirmed','checked_in','checked_out') then 'Booked' when p.outcome <> 'planned' or b.id is not null then 'Enquiry' else 'Planned only' end as outcome
        from planner_plans p left join bookings b on b.id = p.booking_id order by p.created_at desc limit 3000`);
-  const plans = rows.map(readPlan);
+  const plans = rows.map((p) => readPlan(p, contacts));
   const kb = (await kbItems()).map((k) => ({
     id: k.id, title: k.title, kind: k.kind, details: k.details, group: k.circuit ? circuitName(k.circuit) : "", circuit: k.circuit, hours: kbHours(k), opening: k.opening, ownHours: Boolean(k.opening), checked: Boolean(k.opening) || Boolean(k.timings_verified),
     km: k.distance_km, minutes: k.drive_minutes, visit: k.visit_minutes, phone: k.phone, consent: k.contact_consent, source: k.source, approved: k.status === "approved", linked: Boolean(k.temple_id),
@@ -65,7 +67,7 @@ export async function plannerBoard() {
   const asked = await q<{ question: string }>(`select question from seo_questions where source = 'Journey planner data'`);
   const rooms = await q<{ url: string }>(`select i.url from room_images i join rooms r on r.id = i.room_id where r.status = 'published' order by r.sort_order, i.is_cover desc, i.sort_order limit 5`);
   return {
-    insights: insights(plans.filter((p) => !p.staff)), plans: plans.slice(0, 200), total: plans.length, kb, packages, asked: asked.map((a) => a.question.replace(/\?$/, "")),
+    insights: insights(plans.filter((p) => !p.staff)), plans: plans.slice(0, 200), total: plans.length, seeGuests: contacts, kb, packages, asked: asked.map((a) => a.question.replace(/\?$/, "")),
     questions: setup.questions, style: setup.style, sources: setup.sources, contacts: setup.contacts, today: setup.today, photos: rooms.map((r) => r.url), gemini: integrations.gemini(), costs: { ...DEFAULT_RATES, ...(await getSettings()).planner_setup.costs },
   };
 }

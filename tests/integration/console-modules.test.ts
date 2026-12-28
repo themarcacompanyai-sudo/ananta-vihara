@@ -9,6 +9,7 @@ import { plannerBoard } from "@/server/console/planner";
 import { seoBoard } from "@/server/console/seo";
 import { settingsBoard } from "@/server/console/settings";
 import { socialBoard } from "@/server/console/social";
+import { visitsByDay } from "@/server/console/visits";
 import { websiteBoard } from "@/server/console/website";
 import { createWebsiteBooking } from "@/server/services/bookings";
 import { newBookingSchema } from "@/server/services/desk";
@@ -97,6 +98,23 @@ describe("bookings, payments and guests", () => {
     const desk = await consoleStaff(db, "receptionist");
     await expect(desk.run("payments.refund", {})).rejects.toThrow("forbidden");
     await expect(desk.run("staff.invite", {})).rejects.toThrow("forbidden");
+  });
+});
+
+describe("visitors by date", () => {
+  it("counts each day's visitors, how they came and the pages in both languages, without booking references", async () => {
+    const at = (day: string) => day + "T06:00:00Z"; // 11:30 in India
+    const see = (day: string, who: string, path: string, host: string | null) =>
+      db.query("insert into analytics_events (event_type, session_id, path, referrer_host, created_at) values ('page_view', $1, $2, $3, $4)", [who, path, host, at(day)]);
+    await see("2026-03-10", "a", "/", "www.google.com");
+    await see("2026-03-10", "a", "/ta/temples", null);
+    await see("2026-03-10", "b", "/temples", "blog.example.org");
+    await see("2026-03-11", "c", "/booking/AV-SECRET1", null);
+    const { days, pages } = await visitsByDay({ from: "2026-03-10", to: "2026-03-11" });
+    expect(days.map((d) => [d.day, d.visitors, d.views])).toEqual([["2026-03-11", 1, 1], ["2026-03-10", 2, 3]]);
+    expect(days[1].channels.map((c) => c.name)).toContain("blog.example.org");
+    expect(days[1].pages[0]).toMatchObject({ path: "/temples", name: "Temple guide", n: 2, tamil: 1 });
+    expect(JSON.stringify({ days, pages })).not.toContain("SECRET1");
   });
 });
 

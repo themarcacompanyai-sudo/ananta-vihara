@@ -7,6 +7,7 @@ import { rangeLabel, type DateRange } from "@/lib/domain/range";
 import { Ic, type IconName } from "./Icon";
 import { CardHead, PageHead, Pill } from "./view";
 import { BarLine, Delta, Donut, Gauge, HBars, count, inrK } from "./charts";
+import { VisitsCard } from "./VisitsCard";
 import { RangeBar } from "./RangeBar";
 import { fdy, inr, istDay, plural } from "./format";
 import { useDesk } from "./desk/Desk";
@@ -59,6 +60,7 @@ export function DashboardPanel({ b, range, today, canSeo }: { b: AnalyticsBoard;
           <p style={{ margin: ".875rem 0 0", fontSize: ".8125rem", color: "rgb(var(--muted))" }}>{pct(f.confirmed, visitors, 2)}% of visits become a booking · {f.paid} paid online, {f.confirmed - f.paid} via enquiry.{best && <> Best landing page: <b>{best.name}</b>.</>}</p>
         </section>
       </div>
+      <VisitsCard key={label} days={b.visits.days} pages={b.visits.pages} label={label} />
       <div className="grid g-2" style={{ marginBottom: "1rem" }}>
         <section className="card">
           <CardHead title="Visitor channels" text={<>Where visitors come from · <span className="live"><i />{f.live} on site now</span></>} />

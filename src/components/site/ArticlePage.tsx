@@ -197,7 +197,7 @@ export async function articlePage({ params }: Props, section: string) {
           </p>
         </Container>
       </header>
-      <PageBackdrop src={a.cover_image_url} id={`article-${a.slug}`} alt={v.alt} caption={v.alt || undefined} />
+      <PageBackdrop src={a.cover_image_url} id={`article-${a.slug}`} alt={v.alt} caption={v.alt || undefined} credit={{ text: a.cover_credit, url: a.cover_credit_url }} />
 
       <PageSheet>
         <Container className="py-14 md:py-20">

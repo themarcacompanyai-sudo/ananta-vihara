@@ -2,7 +2,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db";
 import { findPlace, placeNames, townNear } from "@/server/services/places";
 import { roads } from "@/server/services/roads";
-import { makeTrip, tripSchema } from "@/server/services/trip";
+import { guestTripSchema, logOwnPlan, makeTrip, tripSchema } from "@/server/services/trip";
+import { plannerBoard } from "@/server/console/planner";
+import { planMessage } from "@/lib/journey-message";
 import { getJourney, saveJourney, savedJourneys } from "@/server/services/journey";
 import { decodePolyline } from "@/lib/polyline";
 import { DEFAULT_QUESTIONS, defaultAnswers, withStart, type Answers } from "@/lib/domain/trip";
@@ -125,6 +127,43 @@ describe("sharing and saving", () => {
     const again = await makeTrip({ ...input, planId: t.id, late: true }, guest);
     expect(again.token).toBe(t.token);
     expect(again.id).toBe(t.id);
+  });
+});
+
+describe("who a journey is for", () => {
+  const lakshmi = { name: "Lakshmi Example", phone: "98765 43210", email: "Lakshmi@Example.test" };
+  const base = () => ({ answers: ask(withStart({}, "stay")).answers, journey: { ai: false } });
+  it("must be given on the website, with a phone and email that can be right", () => {
+    expect(guestTripSchema.safeParse(base()).success).toBe(false);
+    for (const wrong of [{ name: "" }, { phone: "12345" }, { phone: "call me" }, { email: "lakshmi" }]) expect(guestTripSchema.safeParse({ ...base(), guest: { ...lakshmi, ...wrong } }).success).toBe(false);
+    expect(guestTripSchema.parse({ ...base(), guest: lakshmi }).guest.email).toBe("lakshmi@example.test");
+  });
+  it("is kept with the plan; a shared link gives only the name", async () => {
+    noNetwork();
+    const input = guestTripSchema.parse({ ...base(), guest: lakshmi });
+    const t = await makeTrip(input, guest);
+    await makeTrip({ ...input, planId: t.id, late: true }, guest);
+    const shared = await getJourney(t.token!);
+    expect(shared!.name).toBe("Lakshmi Example");
+    expect(JSON.stringify(shared)).not.toMatch(/98765|example\.test/i);
+    const find = async (contacts: boolean) => (await plannerBoard({ contacts })).plans.filter((p) => p.code === t.code);
+    expect((await find(true)).map((p) => p.guest)).toEqual([{ name: "Lakshmi Example", phone: "98765 43210", email: "lakshmi@example.test" }]);
+    expect((await find(false))[0].guest).toBeNull();
+  });
+  it("is kept for a plan made temple by temple, once however often it changes", async () => {
+    const o = { request: {}, guest: { ...lakshmi, email: "own@example.test" }, locale: "en" as const, people: 3, from: "", vehicle: "Car", date: null, temples: [{ slug: "murappanadu-kailasanathar", name: "Murappanadu" }] };
+    const a = await logOwnPlan(o);
+    const b = await logOwnPlan({ ...o, planId: a.id, people: 4 });
+    expect(b).toEqual(a);
+    const [p] = (await plannerBoard({ contacts: true })).plans.filter((x) => x.code === a.code);
+    expect([p.people, p.days, p.want, p.guest?.email]).toEqual([4, 1, ["Nava Kailasam"], "own@example.test"]);
+  });
+  it("is written into the WhatsApp message with each day's temples", () => {
+    const text = planMessage({ locale: "en", guest: lakshmi, code: "J2001", people: 2, days: [{ date: "2027-01-03", temples: ["Srivaikuntam", "Natham"] }, { date: "2027-01-04", temples: [] }], total: 12000, url: "https://example.test/j/x" });
+    expect(text).toContain("Name: Lakshmi Example");
+    expect(text).toMatch(/\*Day 1 · .*2027\*\nSrivaikuntam, Natham/);
+    expect(text).toContain("₹12,000");
+    expect(text.endsWith("https://example.test/j/x")).toBe(true);
   });
 });
 

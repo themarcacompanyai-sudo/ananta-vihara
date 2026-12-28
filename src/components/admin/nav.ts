@@ -39,6 +39,8 @@ export const CONSOLE_NAV: NavItem[] = [
 
 /** Tools the site already had that the design doesn't show. Hidden from people without access. */
 export const MORE_NAV: NavItem[] = [
+  { group: "Pictures & ad", href: "/admin/pictures", label: "Website pictures", icon: "upload", permission: "website.manage" },
+  { group: "Pictures & ad", href: "/admin/home-ad", label: "Homepage ad", icon: "star", permission: "website.manage" },
   { group: "More tools", href: "/admin/today", label: "Today", icon: "home", permission: "dashboard.view" },
   { group: "More tools", href: "/admin/inventory", label: "Room inventory", icon: "bed", permission: "rooms.view" },
   { group: "More tools", href: "/admin/temples", label: "Temples", icon: "temple", permission: "temples.manage" },

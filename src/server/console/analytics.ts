@@ -4,6 +4,7 @@ import { env, integrations } from "../env";
 import { getSettings, type Settings } from "../services/settings";
 import { SOURCE_LABEL, type BookingSource } from "@/lib/domain/desk";
 import { channelOf, pageGroup } from "@/lib/domain/crawlers";
+import { visitsByDay } from "./visits";
 import { buckets, previousRange, rangeDays } from "@/lib/domain/range";
 
 type R = { from: string; to: string };
@@ -119,6 +120,7 @@ export async function analyticsBoard(range: R) {
     }),
     articles: articles.map((a) => ({ ...a, at: new Date(a.at).toISOString() })),
     ai: await aiReadiness(await getSettings()),
+    visits: await visitsByDay(range),
   };
 }
 export type AnalyticsBoard = Awaited<ReturnType<typeof analyticsBoard>>;

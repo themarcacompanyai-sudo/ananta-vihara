@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { AdminAppSupport, AppTabs, InstallApp } from "./AdminApp";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Ic, IconSprite } from "@/components/avx/Icon";
@@ -77,6 +78,7 @@ export function AdminShell({ items, badges, user, env, canSearch, viewAs, childr
     <div className="adm adm-shell">
       <IconSprite />
       <Toaster />
+      <AdminAppSupport />
       <aside className={cn("adm-side", open && "is-open")} aria-label="Admin navigation">
         <Link href="/admin" className="adm-side__brand" onClick={() => setOpen(false)}>
           <Image className="adm-side__logo" src="/images/brand/monogram-oval-ivory.webp" alt="" width={180} height={246} />
@@ -113,6 +115,7 @@ export function AdminShell({ items, badges, user, env, canSearch, viewAs, childr
         <div className="adm-side__foot">
           <b>{display}</b>
           <span className="block truncate">{user.roles}</span>
+          <InstallApp className="adm-side__install" />
           <div className="mt-2 flex gap-4">
             <Link href="/" target="_blank">View site</Link>
             <button type="button" onClick={signOut}>Sign out</button>
@@ -168,6 +171,7 @@ export function AdminShell({ items, badges, user, env, canSearch, viewAs, childr
           </div>
         </header>
         <main className="adm-page">{children}</main>
+        <AppTabs items={items} active={activeHref} menuOpen={open} onMenu={() => setOpen(!open)} />
       </div>
     </div>
   );

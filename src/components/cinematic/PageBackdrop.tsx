@@ -20,6 +20,7 @@ export function PageBackdrop({
   focalY = 45,
   alt = "",
   caption,
+  credit,
 }: {
   src: string | null | undefined;
   id?: string;
@@ -30,6 +31,8 @@ export function PageBackdrop({
   overlay?: number;
   alt?: string;
   caption?: string;
+  /** Who took the photograph, as its licence asks. */
+  credit?: { text: string; url: string | null };
 }) {
   const inner = useRef<HTMLDivElement>(null);
   const tier = useCinema((s) => s.tier);
@@ -64,7 +67,13 @@ export function PageBackdrop({
             <Image src={src} alt={alt} fill priority sizes="(min-width: 1400px) 1320px, 100vw" className="photo-grade" />
           </div>
         </Reveal>
-        {caption && <figcaption>{caption}</figcaption>}
+        {(caption || credit?.text) && (
+          <figcaption>
+            {caption}
+            {caption && credit?.text && " · "}
+            {credit?.text && (credit.url ? <a href={credit.url} target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>{credit.text}</a> : credit.text)}
+          </figcaption>
+        )}
       </div>
     </figure>
   );

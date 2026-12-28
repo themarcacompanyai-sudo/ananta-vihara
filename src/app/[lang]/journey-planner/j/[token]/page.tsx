@@ -20,7 +20,7 @@ export default async function SharedJourneyPage({ params, searchParams }: PagePr
   if (!isLocale(lang)) notFound();
   const found = await getJourney(token);
   if (!found) notFound();
-  const { journey, plan, saved } = found;
+  const { journey, plan, saved, name, code } = found;
   const c = JCOPY[lang];
   const mine = (await searchParams).save === "1" && Boolean(await getSessionUser());
   return (
@@ -35,7 +35,7 @@ export default async function SharedJourneyPage({ params, searchParams }: PagePr
       </section>
       <PageSheet>
         <Container className="py-16">
-          <SharedJourney plan={plan} journey={journey} token={token} saved={saved} saveNow={mine && !saved} />
+          <SharedJourney owner={name ? { name } : undefined} code={code} plan={plan} journey={journey} token={token} saved={saved} saveNow={mine && !saved} />
         </Container>
       </PageSheet>
     </>

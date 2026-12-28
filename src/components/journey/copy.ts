@@ -25,6 +25,11 @@ const EN = {
   roomBusy: "This room is booked on these dates. Choose other dates or ask us.", seeRoom: "See the room", noRoom: "No single room type fits your group on these dates, so the stay is not in the total. Please ask us.",
   /* Temples and advice */
   templesTitle: "Your temples", why: "Why for you", tips: "Tips for your journey", aiNote: "Written by AI from our temple notes. Distances, times and costs are not from AI.",
+  /* Who it is for */
+  yours: "Your details", yoursHint: "Please fill in all three. We use them for this plan and to help with your trip.", privacy: "Privacy policy",
+  who: { name: "Your name", phone: "Mobile number", email: "Email" }, bad: { name: "Please enter your name.", phone: "Please enter a valid mobile number, with 10 digits.", email: "Please enter a valid email address." },
+  madeFor: "Prepared for", madeBy: "{name}’s journey", planNo: "Plan number", dates: "Dates", starts: "Starting from", travellers: "Travellers",
+  wa: "Get it on WhatsApp", waNote: "WhatsApp opens with your plan written out. Press send, and it stays in your chat with Ananta Vihara.", waHello: "Namaste Ananta Vihara! This is my journey plan.", waName: "Name", waFull: "Full plan and map", waShare: "Share on WhatsApp", noTemples: "No temples",
   /* Actions */
   pdf: "Download PDF", share: "Share", copied: "Link copied", save: "Save to my account", saved: "Saved in your account", signIn: "Sign in to keep this journey", failed: "That didn't work. Please try again.",
   /* Form */
@@ -33,7 +38,7 @@ const EN = {
   stay: "Stay", back: "Plan another journey", shared: "Shared journey", planned: "Planned for {d}",
   credits: "Photo credits", mapCredits: "Roads: OpenStreetMap contributors, measured with OSRM. Town positions: GeoNames (CC BY 4.0).",
 };
-type Copy = { [K in keyof typeof EN]: (typeof EN)[K] extends string ? string : string[] };
+type Copy = { [K in keyof typeof EN]: (typeof EN)[K] extends string ? string : (typeof EN)[K] extends string[] ? string[] : { [P in keyof (typeof EN)[K]]: string } };
 
 const TA: Copy = {
   mapLabel: "உங்கள் பயணத்தின் அசையும் வரைபடம்", loading: "வரைபடம் தயாராகிறது…", trouble: "சில வரைபடப் படங்கள் வரவில்லை. உங்கள் பாதை காட்டப்படுகிறது.",
@@ -52,6 +57,10 @@ const TA: Copy = {
   over: "உங்கள் {b} பட்ஜெட்டை விடச் சுமார் {v} கூடுதல்.", under: "உங்கள் {b} பட்ஜெட்டுக்குள்; சுமார் {v} மீதம்.", exact: "உங்கள் {b} பட்ஜெட்டுக்குப் பொருந்துகிறது.",
   roomBusy: "இந்தத் தேதிகளில் இந்த அறை முன்பதிவாகியுள்ளது. வேறு தேதிகளைத் தேர்ந்தெடுக்கவும் அல்லது எங்களைக் கேட்கவும்.", seeRoom: "அறையைப் பார்", noRoom: "இந்தத் தேதிகளில் உங்கள் குழுவுக்குப் பொருந்தும் அறை இல்லை; எனவே தங்கும் செலவு மொத்தத்தில் இல்லை. எங்களைக் கேட்கவும்.",
   templesTitle: "உங்கள் கோயில்கள்", why: "உங்களுக்கு ஏன்", tips: "பயணக் குறிப்புகள்", aiNote: "எங்கள் கோயில் குறிப்புகளிலிருந்து AI எழுதியது. தூரம், நேரம், செலவு AI தந்தவை அல்ல.",
+  yours: "உங்கள் விவரங்கள்", yoursHint: "மூன்றையும் நிரப்பவும். இந்தத் திட்டத்திற்கும் உங்கள் பயணத்தில் உதவுவதற்கும் பயன்படுத்துகிறோம்.", privacy: "தனியுரிமைக் கொள்கை",
+  who: { name: "உங்கள் பெயர்", phone: "கைபேசி எண்", email: "மின்னஞ்சல்" }, bad: { name: "உங்கள் பெயரை உள்ளிடவும்.", phone: "சரியான 10 இலக்கக் கைபேசி எண்ணை உள்ளிடவும்.", email: "சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்." },
+  madeFor: "பயணி", madeBy: "{name} அவர்களின் பயணம்", planNo: "திட்ட எண்", dates: "தேதிகள்", starts: "தொடக்கம்", travellers: "பயணிகள்",
+  wa: "WhatsApp-இல் பெறுக", waNote: "உங்கள் திட்டம் எழுதப்பட்ட நிலையில் WhatsApp திறக்கும். அனுப்பினால், அனந்த விஹாரா உரையாடலில் அது இருக்கும்.", waHello: "வணக்கம் அனந்த விஹாரா! இது என் பயணத் திட்டம்.", waName: "பெயர்", waFull: "முழுத் திட்டமும் வரைபடமும்", waShare: "WhatsApp-இல் பகிர்", noTemples: "கோயில்கள் இல்லை",
   pdf: "PDF பதிவிறக்கு", share: "பகிர்", copied: "இணைப்பு நகலெடுக்கப்பட்டது", save: "என் கணக்கில் சேமி", saved: "உங்கள் கணக்கில் சேமிக்கப்பட்டது", signIn: "இந்தப் பயணத்தைச் சேமிக்க உள்நுழையவும்", failed: "முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
   more_: "மேலும் விருப்பங்கள்", pick: "நீங்கள் காண விரும்பும் கோயில்கள்", pickHint: "காலியாக விட்டால் நாங்கள் தேர்ந்தெடுப்போம்.", likes: "உங்களுக்குப் பிடித்தவை", budget: "முழுக் குழுவின் பட்ஜெட் (₹)", budgetPh: "விருப்பம்", ai: "AI வரிசைப்படுத்தி குறிப்புகள் எழுதட்டும்",
   steps: ["கோயில் நேரங்களைப் பார்க்கிறது…", "சிறந்த வரிசையை AI-இடம் கேட்கிறது…", "சாலைகளை அளக்கிறது…", "செலவைக் கணக்கிடுகிறது…"],

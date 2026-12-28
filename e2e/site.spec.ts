@@ -14,6 +14,12 @@ async function login(page: Page, email = "superadmin@dev.local") {
   expect(result.ok(), await result.text()).toBeTruthy();
   signedIn.set(email, await page.context().cookies());
 }
+async function planner(page: Page) {
+  await page.goto("/journey-planner");
+  await page.locator("#trip-name").fill("Lakshmi Example");
+  await page.locator("#trip-phone").fill("98765 43210");
+  await page.locator("#trip-email").fill("lakshmi@example.com");
+}
 for (const width of [1440, 390]) {
   test("Discovery and navigation at " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -104,6 +110,8 @@ test("Staff console and role enforcement", async ({ page }) => {
     "/audit",
     "/notifications",
     "/housekeeping",
+    "/pictures",
+    "/home-ad",
     "/temples",
     "/festivals",
   ]) {
@@ -239,7 +247,22 @@ test("Approved temples open the public trip planner", async ({ page }) => {
     expect((await saved).ok()).toBeTruthy();
     await expect(page.getByRole("button", { name: "Unapprove" })).toHaveCount(n);
   }
+  // Nothing is planned until the guest has said who they are.
   await page.goto("/journey-planner");
+  let asked = 0;
+  page.on("request", (r) => { if (r.url().includes("/api/v1/trip")) asked++; });
+  await page.getByText("Airport", { exact: true }).click();
+  await page.getByText("Madurai Airport").first().click();
+  await page.locator("main form .btn--saffron").first().click();
+  await page.locator("#trip-name").fill("Lakshmi Example");
+  await page.locator("#trip-email").fill("lakshmi@example.com");
+  await page.locator("#trip-phone").fill("12345");
+  await page.locator("main form .btn--saffron").first().click();
+  await expect(page.locator('main form [role="alert"]').first()).toContainText("valid mobile number");
+  expect(asked).toBe(0);
+  // Typed once, it is filled in in the planner below too.
+  await expect(page.locator("#own-name")).toHaveValue("Lakshmi Example");
+  await planner(page);
   await page.getByText("Airport", { exact: true }).click();
   await page.getByText("Madurai Airport").first().click();
   const plan = page.waitForResponse((r) => r.url().includes("/api/v1/trip") && r.request().method() === "POST");
@@ -429,13 +452,18 @@ test("A planned journey plays on the map, prints, and is kept in the guest's acc
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
 
-  await page.goto("/journey-planner");
+  await planner(page);
   await page.getByText("Railway station", { exact: true }).click();
   await page.getByLabel(/Budget for the whole group/).fill("30000");
   await page.getByRole("button", { name: "Plan my trip" }).click();
   const journey = page.locator(".jx");
-  await expect(journey.getByRole("heading", { name: "Estimated cost" })).toBeVisible();
+  // Roads that aren't known yet are asked for from the routing service.
+  await expect(journey.getByRole("heading", { name: "Estimated cost" })).toBeVisible({ timeout: 40_000 });
   await expect(journey).toContainText("Within your budget of ₹30,000");
+  for (const detail of ["Lakshmi Example", "98765 43210", "lakshmi@example.com"]) await expect(journey.locator(".jx__who")).toContainText(detail);
+  const chat = new URL((await journey.getByRole("link", { name: "Get it on WhatsApp" }).getAttribute("href"))!);
+  expect(chat.host).toBe("wa.me");
+  expect(chat.searchParams.get("text")).toMatch(/Lakshmi Example[\s\S]*Day 1[\s\S]*\/journey-planner\/j\//);
 
   const link = await journey.getByRole("link", { name: "Download PDF" }).getAttribute("href");
   const pdf = await page.request.get(link!);
@@ -445,6 +473,7 @@ test("A planned journey plays on the map, prints, and is kept in the guest's acc
   await journey.getByRole("button", { name: "Preview my journey" }).click();
   const map = page.getByRole("region", { name: "Animated map of your journey" });
   await expect(map.locator("canvas")).toBeVisible();
+  await expect(map).toContainText("Lakshmi Example’s journey");
   const pause = map.getByRole("button", { name: "Pause", exact: true });
   await expect(pause).toBeVisible({ timeout: 30_000 });
   await pause.click();
@@ -467,6 +496,9 @@ test("A planned journey plays on the map, prints, and is kept in the guest's acc
   await page.getByRole("button", { name: /sign in|link/i }).last().click();
   await page.waitForURL(/\/journey-planner\/j\//);
   await expect(page.getByRole("button", { name: "Saved in your account" })).toBeVisible();
+  // Whoever has the link sees the name, never the phone or email.
+  await expect(page.locator(".jx__who")).toContainText("Lakshmi Example");
+  expect(await page.content()).not.toMatch(/98765|lakshmi@/);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.goto("/account");
@@ -502,3 +534,56 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("இந்தக் கட்டுரை தற்போது ஆங்கிலத்தில் மட்டுமே உள்ளது.")).toBeVisible();
   });
 }
+test("A homepage ad shows only while it is on, and a picture changed in the admin is on the site", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  const run = async (action: string, data: object) => {
+    const r = await page.request.post(`${root}/console/${action}`, { headers, data });
+    expect(r.ok(), await r.text()).toBeTruthy();
+  };
+  await page.goto("/");
+  await expect(page.locator(".hads-home")).toHaveCount(0);
+
+  await page.goto("/admin/home-ad");
+  await page.getByRole("button", { name: "New ad" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: "Choose from library" }).click();
+  await form.locator(".picker__lib button").first().click();
+  await form.getByLabel("What the picture shows").fill("Lamps in the courtyard");
+  await form.getByLabel("Heading").fill("Test offer for two nights");
+  await form.getByLabel("Where it leads").fill("/accommodation");
+  await form.getByRole("button", { name: "Add ad" }).click();
+  await expect(page.getByText("On the homepage now", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".hads-home")).toContainText("Test offer for two nights");
+  await expect(page.locator(".hads-home a")).toHaveAttribute("href", "/accommodation");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto("/admin/home-ad");
+  await page.locator(".hads .toggle").click();
+  await expect(page.getByText("The ad is off the homepage")).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator(".hads-home")).toHaveCount(0);
+
+  await run("pictures.slot", { slot: "places.0", url: "/images/banners/devotees.webp" });
+  await page.goto("/");
+  await expect(page.locator("#nearby .place__img img").first()).toHaveAttribute("src", /devotees/);
+  await run("pictures.slot", { slot: "places.0", url: null });
+});
+test("Only the admin can be installed as an app", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/admin-app/manifest.json");
+  const app = await (await page.request.get("/admin-app/manifest.json")).json();
+  expect([app.scope, app.start_url, app.display]).toEqual(["/admin", "/admin", "standalone"]);
+  for (const i of app.icons) expect((await page.request.get(i.src)).ok()).toBeTruthy();
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(new URL(scope).pathname).toBe("/admin");
+  // Without a connection it says so, instead of showing old bookings.
+  await page.context().setOffline(true);
+  await page.goto("/admin/reservations").catch(() => null);
+  await expect(page.getByRole("heading", { name: "No internet connection" })).toBeVisible();
+  await page.context().setOffline(false);
+});

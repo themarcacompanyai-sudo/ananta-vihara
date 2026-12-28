@@ -112,13 +112,15 @@ export async function buildJourney(plan: TripPlan, o: { ask: JourneyAsk; ai: Jou
 
 /* ------------------------------ Shared and saved journeys ------------------------------ */
 
-export interface SavedJourney { id: string; code: string; plan: TripPlan; journey: Journey; saved: boolean }
+export interface SavedJourney { id: string; code: string; plan: TripPlan; journey: Journey; saved: boolean;
+  /** Only the name: whoever holds the link can see it, so the phone and email stay out. */
+  name: string }
 
 export async function getJourney(token: string): Promise<SavedJourney | null> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
-  const row = await q1<{ id: string; number: number; result: Omit<TripPlan, "answers">; journey: Journey; saved: boolean }>(
-    `select id, number, result, journey, profile_id is not null as saved from planner_plans where share_token = $1 and journey is not null and not staff`, [token]);
-  return row && { id: row.id, code: `J${row.number}`, plan: { ...row.result, answers: {} }, journey: row.journey, saved: row.saved };
+  const row = await q1<{ id: string; number: number; result: Omit<TripPlan, "answers">; journey: Journey; saved: boolean; name: string }>(
+    `select id, number, result, journey, profile_id is not null as saved, guest_name as name from planner_plans where share_token = $1 and journey is not null and not staff`, [token]);
+  return row && { id: row.id, code: `J${row.number}`, plan: { ...row.result, answers: {} }, journey: row.journey, saved: row.saved, name: row.name };
 }
 
 /** Keeps a journey in the guest's account. Whoever holds the private link may save it, unless another guest already has. */
