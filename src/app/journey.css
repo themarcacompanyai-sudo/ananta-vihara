@@ -209,7 +209,7 @@
   .jform__temples{grid-template-columns:1fr;max-height:19rem;overflow-y:auto}
   .trip-wide form>.btn--saffron{width:100%}
   .jx__acts .btn{flex:1 1 9rem}
-  .jx__acts .btn--saffron{flex-basis:100%;min-height:3.125rem}
+  .jx__acts .btn--saffron,.jx__acts .btn--wa{flex-basis:100%;min-height:3.125rem}
   .jx__days ol{grid-auto-columns:82%}
   .jmap{--h:56svh}
   .jmap__top{flex-wrap:wrap}

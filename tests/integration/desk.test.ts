@@ -9,7 +9,7 @@ import {
 } from "@/server/services/desk";
 import { parseCsv, SHEET_COLUMNS, sheetDate, sheetRows } from "@/lib/domain/booking-sheet";
 import { checkImport, importSchema, runImport, undoImport } from "@/server/services/booking-import";
-import { bookingDetail, bookingsBoard } from "@/server/console/bookings";
+import { BOOKING_FILTERS, bookingDetail, bookingsBoard, FILTER_SQL } from "@/server/console/bookings";
 import { bookingInput, freshDb, inDays, setSetting } from "./helpers";
 
 let db: Db;
@@ -206,6 +206,8 @@ describe("pricing and the bookings list", () => {
     expect((await board("All", "98765 43210")).lines.map((l) => l.id)).toEqual([a.id]);
     expect((await board("All", "kumar")).lines).toHaveLength(1);
     expect((await board("All", "100%")).lines).toHaveLength(0);
+    // Hosted Postgres refuses a query with a parameter it never sees; the test database doesn't.
+    for (const f of BOOKING_FILTERS) expect(FILTER_SQL[f], f).toContain("$1");
     const d = await bookingDetail(a.id, false);
     expect(d).toMatchObject({ status: "Enquiry", holdsDates: false, id_proof: null, source: "Phone" });
   });

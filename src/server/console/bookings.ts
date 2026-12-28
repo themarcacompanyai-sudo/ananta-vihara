@@ -23,14 +23,14 @@ import { getSettings, pricingSettings } from "../services/settings";
 export const BOOKING_FILTERS = ["Upcoming", "Enquiries", "Pending payment", "Today", "Past", "Cancelled", "All"] as const;
 export type BookingFilterName = (typeof BOOKING_FILTERS)[number];
 
-// "$1" is today's date (IST) in each of these.
-const FILTER_SQL: Record<BookingFilterName, string> = {
+// "$1" is today's date (IST). Every filter must use it: Postgres refuses a query with a parameter it never sees.
+export const FILTER_SQL: Record<BookingFilterName, string> = {
   Upcoming: "b.check_out > $1 and b.status in ('pending_payment','confirmed','checked_in')",
-  Enquiries: "b.status = 'requested'",
-  "Pending payment": "b.status = 'pending_payment'",
+  Enquiries: "$1::date is not null and b.status = 'requested'",
+  "Pending payment": "$1::date is not null and b.status = 'pending_payment'",
   Today: "(b.check_in = $1 or b.check_out = $1) and b.status not in ('cancelled','expired')",
   Past: "b.check_out <= $1 and b.status not in ('cancelled','expired')",
-  Cancelled: "b.status in ('cancelled','expired')",
+  Cancelled: "$1::date is not null and b.status in ('cancelled','expired')",
   All: "$1::date is not null",
 };
 export const BOOKING_SORTS = {
