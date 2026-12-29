@@ -132,7 +132,7 @@ export function BookingDrawer({ id, can, onClose }: { id: string; can: DeskCan; 
                     <span className="tl__ic" style={{ ["--c" as string]: `rgb(var(${tint}))` }}><Ic n={icon} /></span>
                     <div>
                       <b>{x.body}</b>
-                      <small>{x.status === "Scheduled" && x.runAt ? `Planned for ${when(x.runAt)}` : ago(x.at)}</small>
+                      <small>{x.status === "Scheduled" && x.runAt ? `Planned for ${when(x.runAt)}` : ago(x.at)}{x.note && ` · ${x.note}`}</small>
                       {x.send && can.manage && (
                         <a className="linkbtn" href={x.send} target="_blank" rel="noopener noreferrer" onClick={() => void run("booking.sent", { id: x.id }, undefined, { refresh: false }).then(load)}>Send on WhatsApp</a>
                       )}

@@ -1,11 +1,13 @@
 import "server-only";
 import { env, integrations } from "../env";
-import { escapeHtml, sendEmail, sendWhatsAppTemplate } from "../notify";
+import { escapeHtml, sendEmail, sendWhatsApp } from "../notify";
 import { fillTemplate } from "@/lib/domain/desk";
+import { cleanWord, waNumber } from "@/lib/domain/whatsapp";
 import { formatINR } from "@/lib/money";
 import { logActivity, type ActivityStatus } from "./activity";
 import { signedBookingToken, type BookingDetails } from "./bookings";
 import type { Settings } from "./settings";
+import { approvedTemplate, recordOutgoing, sendTemplate } from "./whatsapp";
 
 /** The guest's own page for paying and sending ID. The key is a signature, so it can't be guessed. */
 export function payUrl(b: { id: string; reference: string }): string {
@@ -30,14 +32,28 @@ export function templateVars(b: BookingDetails, s: Settings, extra: Record<strin
   };
 }
 
-/** Approved WhatsApp template for a kind of message, if one is set in WHATSAPP_TEMPLATES. */
-function whatsappTemplate(kind: string): string | null {
+/** A template made by hand in Meta for a kind of message, if one is set in WHATSAPP_TEMPLATES. */
+function handMadeTemplate(kind: string): string | null {
   try {
     const map = JSON.parse(env().WHATSAPP_TEMPLATES || "{}") as Record<string, unknown>;
     return typeof map[kind] === "string" && map[kind] ? (map[kind] as string) : null;
   } catch {
     return null;
   }
+}
+
+/** Sends the approved message for this wording. Null when there is none, so staff send it themselves. */
+async function sendApproved(b: BookingDetails, kind: string, text: string, template: string, vars: Record<string, string>) {
+  const to = waNumber(b.guest_phone);
+  if (!to || !integrations.whatsapp()) return null;
+  const approved = await approvedTemplate(template);
+  if (approved) return { to, ...(await sendTemplate(to, approved, vars, b.id)) };
+  const name = handMadeTemplate(kind);
+  if (!name) return null;
+  // Its variables must be in the order they appear in our text.
+  const parameters = [...template.matchAll(/\{(\w+)\}/g)].map((m) => ({ type: "text", text: cleanWord(vars[m[1]]) }));
+  const r = await sendWhatsApp(to, name, { type: "template", template: { name, language: { code: "en" }, components: [{ type: "body", parameters }] } }, b.id);
+  return { to, ...r, text };
 }
 
 const RESULT: Record<"sent" | "failed" | "not_configured", ActivityStatus> = { sent: "sent", failed: "failed", not_configured: "not_connected" };
@@ -52,17 +68,15 @@ export async function deliver(
   title: string,
   template: string,
   vars: Record<string, string>,
-  channels: { whatsapp?: boolean; email?: boolean; subject?: string },
+  /** `manual` leaves the WhatsApp message for staff to send. */
+  channels: { whatsapp?: boolean; manual?: boolean; email?: boolean; subject?: string },
 ): Promise<void> {
   const text = fillTemplate(template, vars);
   if (channels.whatsapp && b.guest_phone) {
-    const name = whatsappTemplate(kind);
-    if (integrations.whatsapp() && name) {
-      // The approved template must use its variables in the order they appear in our text.
-      const params = [...template.matchAll(/\{(\w+)\}/g)].map((m) => vars[m[1]] || "-");
-      const phone = b.guest_phone.replace(/\D/g, "");
-      const r = await sendWhatsAppTemplate(phone.length === 10 ? `91${phone}` : phone, name, params, b.id, b.guest_language === "ta" ? "ta" : "en");
-      await logActivity(null, b.id, { channel: "whatsapp", kind, body: title, status: RESULT[r], message: text });
+    const r = channels.manual ? null : await sendApproved(b, kind, text, template, vars);
+    if (r) {
+      const activityId = await logActivity(null, b.id, { channel: "whatsapp", kind, body: r.error ? `${title} · ${r.error}` : title, status: RESULT[r.result], message: r.text });
+      if (r.waId) await recordOutgoing({ waId: r.waId, contact: r.to, kind, body: r.text, bookingId: b.id, activityId });
     } else {
       await logActivity(null, b.id, { channel: "whatsapp", kind, body: `${title} · send it with the button`, status: "ready", message: text });
     }

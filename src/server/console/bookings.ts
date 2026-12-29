@@ -89,7 +89,7 @@ export interface BookingDetail {
   subtotal: number; discount: number; tax: number; taxPercent: number; total: number; paid: number; balance: number; advance: number; advanceMode: AdvanceMode; advanceValue: number; advanceLabel: string; defaultAdvance: number;
   holdUntil: string | null; holdsDates: boolean; note: string; requests: string; whatsapp: string | null; payUrl: string; canCheckIn: string | null; canNoShow: boolean; hasInvoice: boolean; storage: boolean;
   id_proof: { id: string; type: string; masked: string; file: string; deleteAfter: string } | "hidden" | null;
-  activity: { id: string; channel: string; body: string; status: string; at: string; runAt: string | null; send: string | null }[];
+  activity: { id: string; channel: string; body: string; status: string; note: string; at: string; runAt: string | null; send: string | null }[];
 }
 
 export async function bookingDetail(bookingId: string, canSeeId: boolean): Promise<BookingDetail> {
@@ -105,7 +105,7 @@ export async function bookingDetail(bookingId: string, canSeeId: boolean): Promi
     `select id, doc_type, last4, file_name, delete_after from id_documents where booking_id = $1 and deleted_at is null order by created_at desc limit 1`,
     [b.id],
   );
-  const LABEL: Record<string, string> = { sent: "Sent", failed: "Failed", not_connected: "Not connected", ready: "Ready", scheduled: "Scheduled", cancelled: "Cancelled", done: "Done", alert: "Alert" };
+  const LABEL: Record<string, string> = { sent: "Sent", failed: "Failed", not_connected: "Not connected", ready: "Ready", scheduled: "Scheduled", cancelled: "Cancelled", done: "Done", alert: "Alert", delivered: "Delivered", read: "Read" };
   return {
     id: b.id, reference: b.reference, status: DESK_STATUS[b.status], statusKey: b.status, guestId: b.guest_id, guest: b.guest_name, city: g?.city ?? "", phone: b.guest_phone ?? "", email: b.guest_email ?? "", repeat: (g?.stays ?? 0) > 1,
     room: b.room_name_en, unit: b.unit_code, check_in: b.check_in, check_out: b.check_out, inTime: s.booking.check_in_time, outTime: s.booking.check_out_time, nights: b.nights, adults: b.adults, children: b.children,
@@ -116,7 +116,7 @@ export async function bookingDetail(bookingId: string, canSeeId: boolean): Promi
     canCheckIn: frontDeskDateError(b, "checked_in", todayIST()), canNoShow: b.status === "confirmed" && !frontDeskDateError(b, "no_show", todayIST()), hasInvoice: ["confirmed", "checked_in", "checked_out"].includes(b.status), storage: integrations.storage(),
     id_proof: !doc ? null : !canSeeId ? "hidden" : { id: doc.id, type: doc.doc_type, masked: doc.last4 ? `XXXX ${doc.last4}` : "Uploaded", file: doc.file_name, deleteAfter: doc.delete_after },
     activity: (await listActivity(b.id)).map((a) => ({
-      id: a.id, channel: a.channel, body: a.body, status: LABEL[a.status], at: new Date(a.created_at).toISOString(), runAt: a.run_at ? new Date(a.run_at).toISOString() : null,
+      id: a.id, channel: a.channel, body: a.body, status: a.status === "sent" && a.delivery ? LABEL[a.delivery] : LABEL[a.status], note: a.status === "failed" ? (a.delivery_error ?? "") : "", at: new Date(a.created_at).toISOString(), runAt: a.run_at ? new Date(a.run_at).toISOString() : null,
       send: a.channel === "whatsapp" && ["ready", "failed", "not_connected"].includes(a.status) ? whatsappLink(b.guest_phone, a.message) : null,
     })),
   };

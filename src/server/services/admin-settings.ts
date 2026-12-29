@@ -4,6 +4,7 @@
  */
 import { questionSchema } from "@/lib/domain/trip";
 import { costRatesSchema } from "@/lib/domain/journey";
+import { waNumber } from "@/lib/domain/whatsapp";
 import { z } from "zod";
 import { q, q1 } from "../db";
 import { AppError, notFound } from "../errors";
@@ -121,6 +122,8 @@ export const SETTING_SCHEMAS = {
   ads: z.object({ capi: z.boolean(), offline: z.boolean() }),
   site_copy: z.object({ en: z.record(z.string(), z.string()).optional(), ta: z.record(z.string(), z.string()).optional() }),
   site_pictures: z.record(z.string().max(40), z.object({ url: z.string().max(600) })),
+  whatsapp: z.object({ alerts: z.object({ on: z.boolean(), phones: z.array(z.string().trim().refine((p) => waNumber(p) !== null, "Enter a full mobile number")).max(5) }) })
+    .refine((w) => !w.alerts.on || w.alerts.phones.length, { message: "Add a mobile number before switching alerts on", path: ["alerts", "phones"] }),
 } satisfies Record<SettingKey, z.ZodType>;
 
 export async function listSettingRows() {

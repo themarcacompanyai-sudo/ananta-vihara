@@ -33,6 +33,8 @@ export interface Settings {
   site_copy: import("@/lib/site-copy").CopyOverrides;
   /** Missing until migration 0015 has run. */
   site_pictures?: import("@/components/av/media").SitePictures;
+  /** Missing until migration 0016 has run. */
+  whatsapp?: { alerts: { on: boolean; phones: string[] } };
 }
 
 export interface Automations {

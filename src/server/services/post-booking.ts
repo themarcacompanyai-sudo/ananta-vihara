@@ -1,6 +1,6 @@
-import { env, integrations } from "../env";
+import { env } from "../env";
 import { q } from "../db";
-import { escapeHtml, sendEmail, sendWhatsAppTemplate } from "../notify";
+import { escapeHtml, sendEmail } from "../notify";
 import { logActivity } from "./activity";
 import { reportAdBookings } from "./ads";
 import { balanceOf, deliver, templateVars } from "./guest-messages";
@@ -9,6 +9,7 @@ import { ensureInvoice, renderInvoicePdf } from "./invoices";
 import { getSettings } from "./settings";
 import { formatINR } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { CONFIRMATION_TEXT } from "@/lib/domain/whatsapp";
 
 export function manageBookingUrl(reference: string, bookingId: string): string {
   return `${env().APP_URL}/booking/${encodeURIComponent(reference)}?token=${encodeURIComponent(signedBookingToken(bookingId))}`;
@@ -65,19 +66,9 @@ export async function onBookingConfirmed(bookingId: string): Promise<void> {
       );
       await logActivity(null, b.id, { channel: "email", kind: "confirmation", body: `Booking confirmation · ${b.guest_email}`, status: sent === "not_configured" ? "not_connected" : sent });
     }
-    if (b.guest_phone) {
-      const auto = s.features.whatsapp_notifications && integrations.whatsapp();
-      const sent = !auto ? "ready" : await sendWhatsAppTemplate(
-        b.guest_phone,
-        env().WHATSAPP_TEMPLATE_BOOKING_CONFIRMED,
-        [b.guest_name, b.reference, formatDate(b.check_in), formatDate(b.check_out)],
-        b.id,
-      );
-      await logActivity(null, b.id, {
-        channel: "whatsapp", kind: "confirmation", body: auto ? "Booking confirmation" : "Booking confirmation · send it with the button", status: sent === "not_configured" ? "ready" : sent,
-        message: `Vanakkam ${b.guest_name.split(" ")[0]}! Your stay at Ananta Vihara is confirmed. ${b.reference} · ${b.room_name_en} · ${formatDate(b.check_in)} to ${formatDate(b.check_out)}. Paid ${formatINR(b.amount_paid_paise)}, balance ${formatINR(balance)}. Manage your booking: ${link}`,
-      });
-    }
+    await deliver(b, "confirmation", "Booking confirmation", CONFIRMATION_TEXT,
+      templateVars(b, s, { reference: b.reference, check_in: formatDate(b.check_in), check_out: formatDate(b.check_out), balance: formatINR(balance), link }),
+      { whatsapp: true, manual: !s.features.whatsapp_notifications });
   } catch (e) {
     console.error("[post-booking] side effects failed", bookingId, e);
   }

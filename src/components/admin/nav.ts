@@ -11,7 +11,7 @@ export interface NavItem {
   badge?: BadgeKey;
 }
 
-export type BadgeKey = "bookings" | "housekeeping" | "seo" | "social" | "leads";
+export type BadgeKey = "bookings" | "housekeeping" | "seo" | "social" | "leads" | "whatsapp";
 export type Badges = Record<BadgeKey, number>;
 
 /** The approved console menu. People without access see these greyed out. */
@@ -39,6 +39,7 @@ export const CONSOLE_NAV: NavItem[] = [
 
 /** Tools the site already had that the design doesn't show. Hidden from people without access. */
 export const MORE_NAV: NavItem[] = [
+  { group: "Messages", href: "/admin/whatsapp", label: "WhatsApp", icon: "wa", permission: "automations.manage", badge: "whatsapp" },
   { group: "Pictures & ad", href: "/admin/pictures", label: "Website pictures", icon: "upload", permission: "website.manage" },
   { group: "Pictures & ad", href: "/admin/home-ad", label: "Homepage ad", icon: "star", permission: "website.manage" },
   { group: "More tools", href: "/admin/today", label: "Today", icon: "home", permission: "dashboard.view" },

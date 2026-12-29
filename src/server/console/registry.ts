@@ -12,6 +12,7 @@ import { pictureActions } from "./pictures";
 import { websiteActions } from "./website";
 import { socialActions } from "./social";
 import { staffActions } from "./staff";
+import { whatsappActions } from "./whatsapp";
 
 /** Every console action by name. The API route checks the permission and input before running one. */
 export const CONSOLE_ACTIONS: Readonly<Record<string, ConsoleAction>> = {
@@ -27,4 +28,5 @@ export const CONSOLE_ACTIONS: Readonly<Record<string, ConsoleAction>> = {
   ...websiteActions,
   ...pictureActions,
   ...homeAdActions,
+  ...whatsappActions,
 };

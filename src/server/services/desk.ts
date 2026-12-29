@@ -11,6 +11,7 @@ import { allocate, cancelBooking, changeBookingStatus, getBookingDetails, holdNi
 import { balanceOf, deliver, payUrl, templateVars } from "./guest-messages";
 import { recordManualPayment } from "./payments";
 import { getSettings } from "./settings";
+import { ADVANCE_TEXT } from "@/lib/domain/whatsapp";
 
 /** The front desk's work on a booking: links, advances, check-in messages, balance and check-out. */
 
@@ -97,8 +98,6 @@ async function openAdvanceLink(id: string, holdHours: number, actor: AuditActor)
   });
 }
 
-const LINK_TEXT = "Vanakkam {name}! Your {room} at Ananta Vihara is held for {stay}. Pay the {amount} advance and upload your ID here to confirm: {link}";
-
 function linkVars(b: BookingDetails, s: Awaited<ReturnType<typeof getSettings>>, amount: number) {
   return templateVars(b, s, { amount: formatINR(amount), stay: `${b.check_in.split("-").reverse().join("-")} to ${b.check_out.split("-").reverse().join("-")}` });
 }
@@ -107,7 +106,7 @@ export async function sendAdvanceLink(id: string, actor: AuditActor) {
   const s = await getSettings();
   const { amount, until } = await openAdvanceLink(id, s.desk.hold_hours, actor);
   const b = await details(id);
-  await deliver(b, "advance_link", `Booking link · pay ${formatINR(amount)} advance`, LINK_TEXT, linkVars(b, s, amount), { whatsapp: true, email: true, subject: `Confirm your stay — ${b.reference}` });
+  await deliver(b, "advance_link", `Booking link · pay ${formatINR(amount)} advance`, ADVANCE_TEXT, linkVars(b, s, amount), { whatsapp: true, email: true, subject: `Confirm your stay — ${b.reference}` });
   return { amount, until, url: payUrl(b) };
 }
 

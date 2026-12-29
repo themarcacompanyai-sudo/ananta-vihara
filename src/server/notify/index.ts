@@ -1,5 +1,6 @@
 import { env, integrations } from "../env";
 import { q } from "../db";
+import { wa } from "../services/whatsapp-api";
 
 export interface EmailMessage {
   to: string;
@@ -63,50 +64,30 @@ export async function sendEmail(template: string, msg: EmailMessage, bookingId: 
   }
 }
 
+export interface WhatsAppResult { result: "sent" | "failed" | "not_configured"; waId?: string; error?: string }
+
 /**
- * WhatsApp Business Cloud API template message. Business-initiated messages
- * must use a template approved in Meta Business Manager.
+ * Sends one WhatsApp message through Meta's Cloud API and logs the attempt.
+ * "sent" means Meta accepted it; delivery is reported later to the webhook.
  */
-export async function sendWhatsAppTemplate(
-  to: string,
-  template: string,
-  bodyParams: string[],
-  bookingId: string | null = null,
-  languageCode = "en",
-): Promise<"sent" | "failed" | "not_configured"> {
-  const phone = to.replace(/[^0-9]/g, "");
-  const id = await enqueue("whatsapp", template, phone, bookingId, { bodyParams });
+export async function sendWhatsApp(to: string, label: string, message: Record<string, unknown>, bookingId: string | null = null): Promise<WhatsAppResult> {
+  const phone = to.replace(/\D/g, "");
+  const id = await enqueue("whatsapp", label, phone, bookingId, {});
   if (!integrations.whatsapp()) {
     await logAttempt(id, "not_configured", null, null, "WhatsApp Business API not configured");
-    return "not_configured";
+    return { result: "not_configured" };
   }
+  let r: { messages?: { id: string }[] };
   try {
-    const res = await fetch(`https://graph.facebook.com/v21.0/${env().WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env().WHATSAPP_ACCESS_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: phone,
-        type: "template",
-        template: {
-          name: template,
-          language: { code: languageCode },
-          components: [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }],
-        },
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    const body = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message: string } } | null;
-    if (!res.ok) {
-      await logAttempt(id, "failed", null, body, body?.error?.message ?? `HTTP ${res.status}`);
-      return "failed";
-    }
-    await logAttempt(id, "sent", body?.messages?.[0]?.id ?? null, body);
-    return "sent";
+    r = await wa(`${encodeURIComponent(env().WHATSAPP_PHONE_NUMBER_ID!)}/messages`, { json: { messaging_product: "whatsapp", recipient_type: "individual", to: phone, ...message } });
   } catch (e) {
-    await logAttempt(id, "failed", null, null, (e as Error).message);
-    return "failed";
+    const error = (e as Error).message;
+    await logAttempt(id, "failed", null, null, error);
+    return { result: "failed", error };
   }
+  const waId = r.messages?.[0]?.id;
+  await logAttempt(id, "sent", waId ?? null, r);
+  return { result: "sent", waId };
 }
 
 export function escapeHtml(s: string): string {

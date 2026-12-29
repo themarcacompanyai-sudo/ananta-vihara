@@ -28,10 +28,10 @@ function integrationList(s: Settings): Integration[] {
       `Open Webhooks, add ${app}/api/v1/webhooks/razorpay, choose payment.captured, payment.failed and refund.processed, and set a secret.`,
     ], ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"], integrations.razorpay() && !integrations.razorpayWebhook() ? "Webhook missing" : undefined),
     item("WhatsApp Business API", "WA", "Confirmations, Wi-Fi, payment links and reminders (approved templates)", "--green-s", "Connect", integrations.whatsapp(), [
-      "In Meta Business Manager add a WhatsApp Business Account and a phone number that isn't used in the normal WhatsApp app.",
-      "Create one template for each message on the Automations page and wait for Meta to approve it. Its variables must be in the same order as in your message.",
-      'List the approved names in WHATSAPP_TEMPLATES, for example {"welcome":"av_welcome","wifi":"av_wifi","balance":"av_balance"}.',
-    ], ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_TEMPLATES"]),
+      "Open WhatsApp in the menu, under Messages. It lists each value, where to find it in Meta, and what is still missing.",
+      `Webhook address for Meta: ${app}/api/v1/webhooks/whatsapp, with the fields messages and message_template_status_update.`,
+      "Use a phone number that isn't in the normal WhatsApp app. Then send the messages to Meta for approval from the same page.",
+    ], ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN"], integrations.whatsapp() && !integrations.whatsappWebhook() ? "Sending only" : undefined),
     item("Meta Ads", "M", "Ad spend, campaigns and lead-form leads", "--blue-s", "Connect", integrations.metaAds(), [
       "In Meta Business settings create a System User with access to the ad account and page. Generate a token with ads_read, leads_retrieval and pages_manage_metadata.",
       `For leads, create a Meta app with Webhooks → Page → leadgen, callback address ${app}/api/v1/webhooks/meta, and a verify token you make up.`,

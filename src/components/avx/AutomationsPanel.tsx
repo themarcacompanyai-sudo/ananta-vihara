@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Automations } from "@/server/services/settings";
 import { fillTemplate } from "@/lib/domain/desk";
@@ -37,9 +38,10 @@ export function AutomationsPanel({ saved, connected, email, vars, booking }: { s
       {!connected && (
         <div className="warn" style={{ marginBottom: "1rem" }}>
           <Ic n="alert" />
-          <span><b>Needs the WhatsApp Business API</b> (Meta directly or a provider like Interakt, Wati or AiSensy), not the normal WhatsApp app. Each message type must be an approved template, and Meta charges a small fee per message. Until it is connected, each message waits on the booking with a button that opens it in your own WhatsApp, ready to send.{!email && " Email isn't connected yet either."}</span>
+          <span><b>Needs the WhatsApp Business API</b> from Meta, not the normal WhatsApp app. <Link href="/admin/whatsapp">Connect it here</Link>. Meta approves each message and charges a small fee for it. Until then, each message waits on the booking with a button that opens it in your own WhatsApp, ready to send.{!email && " Email isn't connected yet either."}</span>
         </div>
       )}
+      {connected && <p className="hint" style={{ marginBottom: "1rem" }}>If you change a message, send it to Meta again on the <Link href="/admin/whatsapp">WhatsApp page</Link>. Until the new wording is approved, it waits on the booking for you to send.</p>}
       <div className="grid g-21">
         <div className="flow">
           <Step n={1} title="Welcome message" on={a.welcome.on} onToggle={(on) => set("welcome", { on })}>

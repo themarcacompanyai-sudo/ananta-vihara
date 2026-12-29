@@ -60,10 +60,13 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Ananta Vihara <bookings@anantavihara.com>"),
 
-  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
-  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
-  WHATSAPP_TEMPLATE_BOOKING_CONFIRMED: z.string().default("booking_confirmed"),
-  /** JSON: message kind -> approved template name, e.g. {"welcome":"guest_welcome"}. Kinds without one are sent by hand. */
+  WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional(),
+  /** "Messaging account ID" or "WhatsApp Business Account ID" in Meta. */
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().trim().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().trim().optional(),
+  WHATSAPP_APP_SECRET: z.string().trim().optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().trim().optional(),
+  /** Only for templates made by hand in Meta. JSON: message kind -> approved name, with its variables numbered in the order of our text. */
   WHATSAPP_TEMPLATES: z.string().optional(),
 
   MAPS_PROVIDER: z.enum(["none", "google", "mapbox"]).default("none"),
@@ -127,6 +130,8 @@ export const integrations = {
   arcgisMap: () => Boolean(process.env.NEXT_PUBLIC_ARCGIS_API_KEY?.trim()),
   email: () => Boolean(env().RESEND_API_KEY),
   whatsapp: () => Boolean(env().WHATSAPP_PHONE_NUMBER_ID && env().WHATSAPP_ACCESS_TOKEN),
+  whatsappTemplates: (): boolean => integrations.whatsapp() && Boolean(env().WHATSAPP_BUSINESS_ACCOUNT_ID),
+  whatsappWebhook: (): boolean => integrations.whatsapp() && Boolean(whatsappAppSecret() && whatsappVerifyToken()),
   routing: () =>
     (env().MAPS_PROVIDER === "google" && Boolean(env().GOOGLE_MAPS_SERVER_KEY)) ||
     (env().MAPS_PROVIDER === "mapbox" && Boolean(env().MAPBOX_ACCESS_TOKEN)),
@@ -141,6 +146,10 @@ export const integrations = {
   searchConsole: (): boolean => Boolean(env().SEARCH_CONSOLE_SITE) && integrations.googleOauth(),
   storage: () => Boolean(env().NEXT_PUBLIC_SUPABASE_URL && env().SUPABASE_SERVICE_ROLE_KEY),
 };
+
+/** WhatsApp may live in the same Meta app as lead ads, or in its own. */
+export const whatsappAppSecret = () => env().WHATSAPP_APP_SECRET || env().META_APP_SECRET;
+export const whatsappVerifyToken = () => env().WHATSAPP_WEBHOOK_VERIFY_TOKEN || env().META_WEBHOOK_VERIFY_TOKEN;
 
 export function sessionSecret(): string {
   const s = env().SESSION_SECRET;

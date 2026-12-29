@@ -10,7 +10,8 @@ export async function consoleBadges(permissions: ReadonlySet<Permission>): Promi
             (select count(*)::int from housekeeping_tasks where status = 'open') as housekeeping,
             (select count(*)::int from articles where status in ('generated','pending_review')) as seo,
             (select count(*)::int from content_items where status = 'Ready for review') as social,
-            (select count(*)::int from leads where stage = 'new') as leads`,
+            (select count(*)::int from leads where stage = 'new') as leads,
+            (select count(distinct contact)::int from whatsapp_messages where direction = 'in' and seen_at is null) as whatsapp`,
   );
   const show = (p: Permission, n = 0) => (permissions.has(p) ? n : 0);
   return {
@@ -19,5 +20,6 @@ export async function consoleBadges(permissions: ReadonlySet<Permission>): Promi
     seo: show("seo.manage", row?.seo),
     social: show("social.manage", row?.social),
     leads: show("leads.manage", row?.leads),
+    whatsapp: show("automations.manage", row?.whatsapp),
   };
 }

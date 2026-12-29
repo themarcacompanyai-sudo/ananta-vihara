@@ -112,6 +112,7 @@ test("Staff console and role enforcement", async ({ page }) => {
     "/housekeeping",
     "/pictures",
     "/home-ad",
+    "/whatsapp",
     "/temples",
     "/festivals",
   ]) {
