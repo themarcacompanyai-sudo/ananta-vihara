@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 import "../globals.css";
 import "../av.css";
 import "../av-pages.css";
@@ -128,6 +129,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
             <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${gaId}',{anonymize_ip:true});`}</Script>
           </>
         )}
+        <Analytics />
         </BackgroundTransitionProvider>
       </body>
     </html>
